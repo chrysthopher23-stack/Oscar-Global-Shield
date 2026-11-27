@@ -1,0 +1,27 @@
+# Soteria
+
+Soteria investiga comunicações potencialmente enganosas. O fluxo separa sinais no conteúdo, pesquisas públicas e afirmações sustentadas por evidências.
+
+## Fluxo
+
+1. O servidor valida o conteúdo, o tipo, a preferência de idioma, a região e a autorização de consulta.
+2. A análise local extrai domínios, gatilhos e ações solicitadas. A versão atual reconhece padrões nos seis idiomas da interface.
+3. Com Gemini e autorização, o motor pode extrair uma entidade pública e um assunto curto. Com um nome público ou domínio, o Keenable pesquisa a identidade, a alegação e outras origens. A última consulta evita os domínios da primeira. As fontes são deduplicadas pela URL canônica e limitadas por domínio. Origens editoriais compartilhadas ainda exigem revisão.
+4. Quando configurado, akta.pro retorna possíveis empresas correspondentes. Uma candidata fica explicitamente separada da identidade do remetente. Treg é uma rota complementar de pesquisa quando o Keenable falha ou não retorna fontes.
+5. Quando há Gemini e fontes, o modelo propõe verificações e responde às quatro perguntas de transparência comercial. O servidor valida os IDs citados e exige um trecho presente nas fontes para sustentar uma resposta. A relevância semântica continua dependendo da qualidade da análise e da revisão humana.
+6. O navegador apresenta a mesma investigação em dois modos e permite baixar os eventos para auditoria.
+
+## Modelos e ferramentas
+
+| Componente | Uso | Evidência desta versão |
+| --- | --- | --- |
+| Gemini 4 Hydrogen | Planejamento, análise factual e tradução de conclusões | Integração preparada. Uso remoto depende de `GEMINI_API_KEY`. |
+| Gemini 3.8 Flash | Reserva em caso de falha transitória ou de cota do Hydrogen | Usa o mesmo mecanismo de configuração e o seu próprio limite por modelo. |
+| Keenable | Pesquisa e trechos de fontes públicas | Consulta sem chave exercitada ponta a ponta. |
+| akta.pro | Busca de empresas por nome ou domínio | Adaptador para o endpoint de consulta. Validação de conta pendente. |
+| Treg | Pesquisa de contingência com teto de custo zero por chamada | Adaptador preparado. Validação de conta e da disponibilidade de uma rota grátis pendente. |
+| Solari | Verificação autenticada da conexão | Navegação de evidências e validação de conta pendentes. |
+
+Os catálogos locais têm as mesmas chaves de texto nos seis idiomas. IDs, status e citações são preservados na troca. A tradução de conclusões já geradas é solicitada no modo detalhado e compartilha o mesmo limitador do Gemini. Nomes, domínios e trechos originais mantêm a identidade da fonte.
+
+Os casos ficam em memória e expiram em duas horas. A versão atual aceita arquivos de texto, `.eml`, Markdown, CSV e JSON dentro do limite do formulário. Processamento de PDF e Word, histórico persistente, mapa de vínculos confirmado e implantação pública ficam para etapas posteriores.

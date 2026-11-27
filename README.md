@@ -25,25 +25,36 @@ O relatório vai verificar em separado o que a mensagem afirma e como ela tenta 
 
 Em um caso fictício, uma pessoa recebe um e-mail em nome de uma loja internacional com um desconto de 90% que supostamente acaba em 20 minutos. A loja tem uma campanha real, mas o e-mail aponta para uma página que imita a marca e pede pagamento imediato. A Soteria vai conferir o domínio, as condições da campanha no país indicado e a vigência anunciada. O relatório vai explicar quais detalhes coincidem com a campanha real e se o prazo, o desconto e o site enviado têm respaldo nas fontes oficiais.
 
-## Como a investigação vai funcionar
+## Como a investigação funciona
 
-1. A pessoa fornece uma mensagem, um e-mail, um link, um documento ou o nome de uma empresa.
-2. A Soteria identifica as afirmações a verificar e consulta fontes pertinentes ao país e ao caso. Ela cruza informações sobre remetentes, domínios, empresas e ofertas, e sinaliza contradições e técnicas de pressão.
-3. O **modo simplificado** resume o resultado, os principais motivos e o próximo passo seguro. O **modo detalhado** mostra a verificação factual, os sinais de engenharia social, a identificação das empresas, os vínculos e as fontes de cada conclusão.
+1. Forneça uma mensagem, um e-mail, um link, um arquivo de texto ou um nome empresarial. Selecione o país ou a região quando tiver essa informação.
+2. A Soteria identifica sinais de pressão e domínios no material. Com consulta externa autorizada, pesquisa fontes usando um nome público ou domínio. Quando Gemini está configurado, também gera a verificação factual com referências às evidências encontradas.
+3. O **modo simplificado** resume o resultado e o próximo passo seguro. O **modo detalhado** exibe a linha do tempo, os sinais encontrados, as fontes e os dados de identidade disponíveis. Conclusões sem evidência suficiente ficam em aberto.
 
-O projeto tem alcance mundial e foi pensado para pessoas idosas, pequenos empreendedores e usuários com pouca experiência em segurança digital. A versão inicial prevê seis idiomas para toda a experiência, incluindo os relatórios da Soteria. São eles inglês, português do Brasil, hindi, chinês, espanhol e alemão.
+O projeto tem alcance mundial e foi pensado para pessoas idosas, pequenos empreendedores e usuários com pouca experiência em segurança digital. Escolha entre inglês, português do Brasil, hindi, chinês simplificado, espanhol e alemão. Os trechos de evidências aparecem no idioma original ao expandir a fonte.
+
+O tema inicial é escuro. Use o botão de sol e lua na barra superior para alternar entre os temas. O navegador guarda a preferência.
 
 ## Segurança e rastreabilidade
 
-O plano prevê consultas de fontes em modo de leitura, acompanhamento em tempo real, interrupção da investigação e registro das ações para auditoria. Mensagens e páginas externas serão tratadas como material a analisar. A Soteria deverá resistir a instruções embutidas nesse conteúdo e indicar quando as evidências forem insuficientes.
+O servidor restringe as consultas a integrações de leitura, acompanha o andamento e permite interromper a investigação. A linha do tempo registra consultas, respostas e o consumo informado pelos provedores. O relatório permite baixar a auditoria. Veja a [arquitetura da Soteria](AGENT.md) e os [controles e limites](SAFETY.md).
 
 ## Estado do projeto e execução
 
-**Desenvolvimento inicial desde 27 de novembro de 2026.** O repositório contém a proposta e a licença. O exemplo acima ilustra o fluxo previsto. Os passos de instalação, configuração, execução e testes serão publicados junto com a primeira versão executável.
+**Primeira versão local em desenvolvimento.** É preciso ter Node.js 22.9 ou posterior e npm.
+
+```sh
+npm ci
+npm start
+```
+
+Abra [a aplicação local](http://localhost:8765). Para experimentar, clique em **Carregar exemplo**, autorize a consulta externa e inicie a investigação. O Keenable tem uma rota pública sem chave. A análise local de engenharia social também funciona com a consulta externa desligada.
+
+Para usar Gemini, copie `.env.example` para `.env` e preencha `GEMINI_API_KEY` com a chave do projeto autorizado. O mesmo arquivo documenta as variáveis opcionais dos parceiros. Reinicie o servidor depois de mudar a configuração. Execute `npm test` para validar o fluxo e os controles.
 
 ## English summary
 
-Oscar Global Shield is a digital protection project by Oscar Hive. Its agent, Soteria, is designed to identify social engineering tactics and verify suspicious messages, links, documents, and payment requests against independent sources. It will flag urgency, fear of loss, scarcity, and time-limited rewards, and check when genuine facts are mixed with false claims or presented without essential context. The planned app will offer a plain-language summary and a detailed report with traceable evidence. This repository documents the initial proposal. A runnable release is pending.
+Oscar Global Shield is a digital protection project by Oscar Hive. Soteria identifies social engineering cues, retrieves public sources, and offers a plain-language summary and a detailed audit view. Gemini can add evidence-linked fact checks when configured. Run `npm ci` and `npm start` with Node.js 22.9 or later. Open [the local application](http://localhost:8765), load the example, and enable external lookup to run a live public search.
 
 ## Licença
 
