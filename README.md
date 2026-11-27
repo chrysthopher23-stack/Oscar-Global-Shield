@@ -35,13 +35,11 @@ O projeto tem alcance mundial e foi pensado para pessoas idosas, pequenos empree
 
 ## Segurança e rastreabilidade
 
-O plano prevê consultas de fontes em modo de leitura, acompanhamento em tempo real, interrupção da investigação e registro das ações para auditoria. Mensagens e páginas externas serão tratadas como material a analisar. A Soteria deverá resistir a instruções embutidas nesse conteúdo e indicar quando as evidências forem insuficientes. As demonstrações públicas usarão casos fictícios.
+O plano prevê consultas de fontes em modo de leitura, acompanhamento em tempo real, interrupção da investigação e registro das ações para auditoria. Mensagens e páginas externas serão tratadas como material a analisar. A Soteria deverá resistir a instruções embutidas nesse conteúdo e indicar quando as evidências forem insuficientes.
 
 ## Estado do projeto e execução
 
 **Desenvolvimento inicial desde 27 de novembro de 2026.** O repositório contém a proposta e a licença. O exemplo acima ilustra o fluxo previsto. Os passos de instalação, configuração, execução e testes serão publicados junto com a primeira versão executável.
-
-Este projeto está sendo preparado para o **Agentware 2026** e para a trilha de **Cibersegurança** do **Hack Brasil 2026**.
 
 ## English summary
 
