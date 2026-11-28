@@ -120,7 +120,6 @@ textarea::placeholder, input::placeholder { color: #b7c3c9; }
   initial-value: 0deg;
 }
 .analyze-button {
-  --analyze-size: clamp(112px, 10vw, 132px);
   --turn-duration: 4s;
   --analyze-spectrum: conic-gradient(
     from var(--analyze-angle, 0deg),
@@ -136,11 +135,12 @@ textarea::placeholder, input::placeholder { color: #b7c3c9; }
   place-items: center;
   position: relative;
   isolation: isolate;
-  width: var(--analyze-size);
-  height: var(--analyze-size);
-  padding: 10px;
+  width: clamp(156px, 15vw, 196px);
+  max-width: 100%;
+  min-height: 52px;
+  padding: 11px 20px;
   border: 0;
-  border-radius: 50%;
+  border-radius: 10px;
   background: #dca53b;
   color: #000;
   font-size: .92rem;
