@@ -120,6 +120,7 @@ textarea::placeholder, input::placeholder { color: #b7c3c9; }
   initial-value: 0deg;
 }
 .analyze-button {
+  --analyze-size: clamp(112px, 10vw, 132px);
   --turn-duration: 4s;
   --analyze-spectrum: conic-gradient(
     from var(--analyze-angle, 0deg),
@@ -135,8 +136,8 @@ textarea::placeholder, input::placeholder { color: #b7c3c9; }
   place-items: center;
   position: relative;
   isolation: isolate;
-  width: clamp(112px, 10vw, 132px);
-  aspect-ratio: 1;
+  width: var(--analyze-size);
+  height: var(--analyze-size);
   padding: 10px;
   border: 0;
   border-radius: 50%;
@@ -146,7 +147,7 @@ textarea::placeholder, input::placeholder { color: #b7c3c9; }
   font-weight: 800;
   line-height: 1.16;
   text-align: center;
-  box-shadow: 0 5px 15px #0005;
+  box-shadow: 0 0 11px #e1ad4224, 0 3px 9px #0004;
   animation: analyze-ring var(--turn-duration) linear infinite;
 }
 .analyze-button::before, .analyze-button::after { content: ''; position: absolute; border-radius: inherit; pointer-events: none; }
@@ -155,22 +156,22 @@ textarea::placeholder, input::placeholder { color: #b7c3c9; }
   inset: -4px;
   background: var(--analyze-spectrum);
   filter: blur(10px);
-  opacity: .43;
+  opacity: .32;
 }
 .analyze-button::after {
   z-index: -1;
   inset: 0;
   border: 2px solid transparent;
   background:
-    radial-gradient(ellipse at 31% 24%, #fff7d3, #fff0b3b8 19%, transparent 55%) padding-box,
+    radial-gradient(circle at 31% 24%, #fff7d3, #fff0b3b8 19%, transparent 55%) padding-box,
     linear-gradient(145deg, #f5d46a 8%, #e9b831 48%, #aa6b16) padding-box,
     var(--analyze-spectrum) border-box;
-  box-shadow: inset 0 1px 2px #fff9, inset 0 -1px 3px #6a41054d;
+  box-shadow: inset 0 0 0 1px #88601e70, inset 0 1px 2px #fff9, inset 0 -1px 2px #6a41054d;
 }
 .analyze-button:not(:disabled):hover::after { filter: brightness(1.06); }
 .analyze-button:not(:disabled):active { transform: scale(.97); }
 .analyze-button[aria-busy="true"] { --turn-duration: .7s; }
-.analyze-button[aria-busy="true"]::before { filter: blur(12px); opacity: .56; }
+.analyze-button[aria-busy="true"]::before { filter: blur(12px); opacity: .45; }
 .analyze-button:disabled { opacity: 1; }
 @keyframes analyze-ring { to { --analyze-angle: 360deg; } }
 .error { color: var(--red); margin-top: 9px; font-size: .83rem; }
