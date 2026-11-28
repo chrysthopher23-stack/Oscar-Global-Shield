@@ -39,8 +39,8 @@ export const reportSchema = {
     } },
     commercial: { type: 'array', items: { type: 'object', properties: {
       topic: { type: 'string', enum: ['sales', 'truthMix', 'exaggeration', 'necessity'] },
-      answer: { type: 'string', enum: ['yes', 'no', 'unknown'] }, sourceIds: { type: 'array', items: string }, supportQuote: string,
-    }, required: ['topic', 'answer', 'sourceIds', 'supportQuote'] } },
+      answer: { type: 'string', enum: ['yes', 'no', 'unknown'] }, messageQuote: string, sourceIds: { type: 'array', items: string }, supportQuote: string,
+    }, required: ['topic', 'answer', 'messageQuote', 'sourceIds', 'supportQuote'] } },
   }, required: ['findings', 'commercial'],
 };
 export const translationSchema = {

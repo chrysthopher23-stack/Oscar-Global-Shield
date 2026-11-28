@@ -339,7 +339,12 @@ function renderReport() {
   commercial.append(element('summary', t('commercial')));
   const answers = element('ul', undefined, 'report-list');
   for (const [topic, row] of Object.entries(current.commercial)) {
-    listEntry(answers, t(topic), t(row.answer)).append(citationsFor(row.citations));
+    const item = listEntry(answers, t(topic));
+    const style = { yes: 'confirmed', verifyClaims: 'warn', commercialIndication: 'warn' }[row.answer];
+    item.append(pill(t(row.answer), style));
+    if (row.reason) item.append(element('p', t(row.reason), 'muted'));
+    if (row.excerpt) item.append(element('blockquote', row.excerpt, 'message-quote'));
+    item.append(citationsFor(row.citations));
   }
   commercial.append(answers);
   body.append(commercial);

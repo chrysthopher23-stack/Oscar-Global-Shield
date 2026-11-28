@@ -96,6 +96,40 @@ for (const [locale, values] of Object.entries(commercialLabels)) {
   for (const [index, key] of fields.entries()) dictionaries[locale][key] = values[index];
 }
 
+const commercialEvidenceFields = ['notDetected', 'verifyClaims', 'commercialIndication', 'commercialOffer', 'commercialNoOffer', 'commercialCheckTruth',
+  'commercialNoClaim', 'commercialCheckSeverity', 'commercialNoSeverity', 'commercialCheckNecessity', 'commercialNoNecessity', 'commercialCompared'];
+const commercialEvidenceLabels = {
+  'pt-BR': `Não identificado no texto|Requer verificação externa|Há indício|A mensagem apresenta um convite comercial ou condições de uma oferta.|A análise local não encontrou uma proposta comercial explícita.
+  A afirmação destacada precisa ser comparada com fontes para verificar quais fatos têm respaldo e quais condições podem estar faltando.|A análise local não encontrou uma afirmação comercial específica para comparar.
+  A mensagem associa o problema a urgência ou consequências. Para avaliar exagero, é preciso verificar a situação e os prazos reais.|A análise local não encontrou linguagem que associe o problema a urgência ou consequências.
+  A mensagem sugere um caminho exclusivo. A necessidade desse canal precisa ser verificada.|A análise local não encontrou uma indicação explícita de que o serviço ou canal seja obrigatório.|Conclusão baseada no trecho da mensagem e nas fontes citadas.`,
+  en: `Not detected in the text|External verification needed|Potential sign|The message contains a commercial invitation or offer terms.|The local analysis found no explicit sales proposal.
+  Compare the quoted claim with sources to see which facts are supported and which conditions may be missing.|The local analysis found no specific commercial claim to compare.
+  The message links the issue to urgency or consequences. Check the actual situation and deadlines to assess exaggeration.|The local analysis found no wording linking the issue to urgency or consequences.
+  The message suggests an exclusive route. Verify whether this channel is required.|The local analysis found no explicit claim that the service or channel is required.|Conclusion based on the quoted message and cited sources.`,
+  es: `No detectado en el texto|Requiere verificación externa|Hay un indicio|El mensaje contiene una invitación comercial o condiciones de una oferta.|El análisis local no encontró una propuesta comercial explícita.
+  Compara la afirmación citada con fuentes para comprobar los hechos y detectar condiciones omitidas.|El análisis local no encontró ninguna afirmación comercial concreta que comparar.
+  El mensaje vincula el problema con urgencia o consecuencias. Para evaluar si exagera, verifica la situación y los plazos reales.|El análisis local no encontró lenguaje que vincule el problema con urgencia o consecuencias.
+  El mensaje sugiere una vía exclusiva. Hay que verificar si ese canal es obligatorio.|El análisis local no encontró ninguna afirmación explícita de que el servicio o canal sea obligatorio.|Conclusión basada en el fragmento del mensaje y las fuentes citadas.`,
+  de: `Im Text nicht erkannt|Externe Prüfung erforderlich|Möglicher Hinweis|Die Nachricht enthält eine geschäftliche Aufforderung oder Angebotsbedingungen.|Die lokale Analyse fand kein ausdrückliches Verkaufsangebot.
+  Gleiche die zitierte Behauptung mit Quellen ab, um belegte Fakten und mögliche fehlende Bedingungen zu erkennen.|Die lokale Analyse fand keine konkrete geschäftliche Behauptung zum Abgleichen.
+  Die Nachricht verbindet das Problem mit Dringlichkeit oder Folgen. Prüfe die tatsächliche Lage und die Fristen, um eine mögliche Übertreibung zu bewerten.|Die lokale Analyse fand keine Formulierung, die das Problem mit Dringlichkeit oder Folgen verbindet.
+  Die Nachricht deutet einen exklusiven Weg an. Prüfe, ob dieser Kanal vorgeschrieben ist.|Die lokale Analyse fand keine ausdrückliche Behauptung, dass der Dienst oder Kanal Pflicht ist.|Die Schlussfolgerung beruht auf dem Textausschnitt und den angegebenen Quellen.`,
+  hi: `टेक्स्ट में नहीं मिला|बाहरी जाँच ज़रूरी|संभावित संकेत|संदेश में व्यावसायिक निमंत्रण या ऑफ़र की शर्तें हैं।|स्थानीय विश्लेषण में कोई स्पष्ट बिक्री प्रस्ताव नहीं मिला।
+  उद्धृत दावे की स्रोतों से तुलना करें, ताकि पुष्टि वाले तथ्य और छूटी हुई शर्तें पता चल सकें।|स्थानीय विश्लेषण में तुलना करने के लिए कोई विशिष्ट व्यावसायिक दावा नहीं मिला।
+  संदेश समस्या को जल्दबाज़ी या परिणामों से जोड़ता है। अतिशयोक्ति का आकलन करने के लिए वास्तविक स्थिति और समय-सीमाएँ जाँचें।|स्थानीय विश्लेषण में समस्या को जल्दबाज़ी या परिणामों से जोड़ने वाली भाषा नहीं मिली।
+  संदेश केवल एक रास्ता सुझाता है। जाँचें कि क्या इस माध्यम का उपयोग ज़रूरी है।|स्थानीय विश्लेषण में सेवा या माध्यम को अनिवार्य बताने वाला कोई स्पष्ट दावा नहीं मिला।|निष्कर्ष उद्धृत संदेश और दिए गए स्रोतों पर आधारित है।`,
+  'zh-CN': `文本中未检出|需要外部核查|存在迹象|消息包含商业邀约或优惠条款。|本地分析未发现明确的商业推销。
+  将引用的说法与来源对照，核实哪些事实有依据，以及是否遗漏了条件。|本地分析未发现可供对照的具体商业说法。
+  消息将问题与紧迫性或后果联系起来。请核实实际情况和期限，以判断是否夸大。|本地分析未发现将问题与紧迫性或后果联系起来的表述。
+  消息暗示只能走一个渠道。请核实该渠道是否为必选。|本地分析未发现明确声称该服务或渠道为必选的内容。|结论基于引用的消息和所列来源。`,
+};
+for (const [locale, labels] of Object.entries(commercialEvidenceLabels)) {
+  const values = labels.trim().split(/\s*\n\s*|\|/u);
+  if (values.length !== commercialEvidenceFields.length) throw new Error(`Missing commercial evidence labels for ${locale}`);
+  for (const [index, key] of commercialEvidenceFields.entries()) dictionaries[locale][key] = values[index];
+}
+
 const coverageLabels = {
   'pt-BR': ['Analisar texto localmente', 'Investigar com fontes', 'Consulta externa ativada.', 'Análise local iniciada', 'Análise local concluída', 'Consulta sem assunto público', 'Consulta sem fontes', 'Busca de fontes concluída', 'Verificação factual executada', 'Só o texto foi analisado. Para buscar fontes externas, ative a consulta.', 'Informe a empresa citada ou um domínio público e tente novamente.', 'A consulta externa não retornou fontes. A linha do tempo mostra o que foi tentado.', 'Fontes localizadas. As afirmações ainda não foram verificadas.'],
   en: ['Analyze text locally', 'Investigate with sources', 'External lookup enabled.', 'Local analysis started', 'Local analysis complete', 'Public lookup subject missing', 'No sources returned', 'Source lookup complete', 'Fact check performed', 'Only the text was analyzed. Enable lookup to search external sources.', 'Enter the company named or a public domain and try again.', 'The external lookup returned no sources. The timeline shows the attempts.', 'Sources were found. The claims have yet to be verified.'],

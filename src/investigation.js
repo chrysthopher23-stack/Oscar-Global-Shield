@@ -95,7 +95,9 @@ async function investigate(run, input, providers, stopSignal) {
   // Yield so a case can be returned to the client before its first analysis step.
   await new Promise(resolve => setImmediate(resolve));
   signal.throwIfAborted();
-  run.observations = examine(input.content, input.kind, input.locale);
+  const { commercial, ...observations } = examine(input.content, input.kind, input.locale);
+  run.observations = observations;
+  run.commercial = commercial;
   run.progress = 25;
   addEvent(run, 'signals');
   if (run.observations.senderDomain || run.observations.domains.length) addEvent(run, 'domainsObserved');
@@ -150,10 +152,10 @@ async function investigate(run, input, providers, stopSignal) {
   if (useGemini && run.sources.length) {
     addEvent(run, 'crosscheck');
     try {
-      const result = await providers.gemini(`${profile} Verify at most six claims from the input against source excerpts. A matching excerpt must directly support a claim to label it confirmed; contradictory claims also require direct evidence. Use omitted for a sourced missing qualification and unconfirmed otherwise. Check whether there is a sales proposal (sales), a mixture of truth and misleading or incomplete claims (truthMix), an exaggerated genuine problem (exaggeration), or a solution presented as necessary without proof (necessity). Use unknown if the evidence is insufficient. For each sourced answer or verdict, copy one exact supporting passage into supportQuote in the original language. Cite only supplied source IDs. Separate a real organization, the sender, the offer and its region or dates. A result title alone is insufficient. The user's personal liability or eligibility cannot be established from these excerpts.`,
+      const result = await providers.gemini(`${profile} Verify at most six claims from the input against source excerpts. A matching excerpt must directly support a claim to label it confirmed; contradictory claims also require direct evidence. Use omitted for a sourced missing qualification and unconfirmed otherwise. For commercial transparency, assess the sales proposal (sales) from the message. Assess a mixture of real facts and misleading or incomplete claims (truthMix), an exaggerated genuine problem (exaggeration), or a solution presented as necessary without proof (necessity) by comparing the message with relevant external evidence. For each yes or no, copy one exact supporting passage from the message into messageQuote in the original language. For sales, use an empty supportQuote and empty sourceIds. For other commercial answers and for factual verdicts, copy one exact supporting passage from a cited source into supportQuote and cite only supplied source IDs. Use unknown if the relevant evidence is insufficient. Separate a real organization, the sender, the offer and its region or dates. A result title alone is insufficient. The user's personal liability or eligibility cannot be established from these excerpts.`,
         { text, market: input.market, sources: run.sources.map(({ id, domain, excerpt }) => ({ id, domain, excerpt })) }, reportSchema, signal, record);
       run.findings = checkFindings(result, run.sources);
-      run.commercial = checkCommercial(result, run.sources);
+      run.commercial = checkCommercial(result, run.sources, { local: run.commercial, text });
       if (Array.isArray(result?.findings) && Array.isArray(result.commercial)) {
         run.coverage = 'reviewComplete';
         addEvent(run, 'factsReviewed');

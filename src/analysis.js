@@ -48,6 +48,37 @@ const organizationList = /^(\p{Lu}[\p{L}\p{N}&'’.-]*(?:(?:\s+(?:da|de|do|del|d
 const relationshipTerms = /parceir[oa]s?|parceria|negoci\p{L}*|acordo|partnership|partners?|negotia\p{L}*|settlement|alianza|acuerdo|kooperat\p{L}*|vereinbarung|साझेदारी|समझौता|合作|协商|协议/iu;
 const claimTerms = /\b(?:d[ií]vida|debts?|deuda|schulden|oferta|offers?|angebot|desconto|discount|descuento|rabatt)\b|कर्ज़|छूट|ऑफ़र|债务|折扣|优惠/iu;
 const claimQualifier = /[\p{N}%]|(?:tempo limitado|valid until|limited time|tiempo limitado|zeitlich begrenzt|सीमित समय|限时)/iu;
+const commercialOffers = [
+  /\b(?:negocie|renegocie|simul[ae]r?|compre|contrate|aproveite|obtenha|use)\b.{0,100}\b(?:descontos?|parcelas?|parcelamento|acordos?|ofertas?|cupom)\b|\b(?:descontos? de at[ée]|parcelamento em at[ée])\s+\d/iu,
+  /\b(?:claim|get|buy|save|shop|order|subscribe|negotiate|settle|use)\b.{0,100}(?:\b(?:discount|offer|deal|coupon|installments?|payment plan)\b|\d+\s?%\s*off)|\b(?:save up to|discount of up to)\s+\d/iu,
+  /\b(?:compra|contrata|aprovecha|consigue|negocia|renegocia|simula|usa)\w*\b.{0,100}\b(?:descuentos?|ofertas?|cuotas?|acuerdos?|cup[oó]n)\b|\bdescuentos? de hasta\s+(?:el\s+)?\d/iu,
+  /\b(?:sichern|kaufen|bestellen|buchen|erhalten|sparen|nutzen|fordern)\b.{0,100}\b(?:rabatt\w*|angebote?|raten\w*|gutschein\w*)\b|\bbis zu\s+\d+\s?%\s+rabatt/iu,
+  /(?:छूट|ऑ[फफ़]र|किस्तों?).{0,80}(?:पाएँ|पाएं|खरीदें|बुक करें|लाभ उठाएँ)|(?:खरीदें|बुक करें).{0,80}(?:छूट|ऑ[फफ़]र|किस्तों?)|[\p{N}]+\s?%\s*(?:तक\s+की\s+)?छूट/u,
+  /(?:购买|下单|订购|立即领取|协商|分期).{0,50}(?:折扣|优惠|优惠券|免息)|(?:折扣|优惠|优惠券).{0,50}(?:购买|下单|领取)|最高可优惠\s*[\p{N}]/u,
+];
+const exclusiveChannel = /(?:únic[oa]|exclusiv[oa])\s+(?:canal|forma|maneira|opç[aã]o|manera|opci[oó]n|medio)|(?:só|somente|apenas)\s+(?:por aqui|pelo nosso|pela nossa)|(?:only|sole)\s+(?:way|channel|option)|only through (?:us|our)|solo por (?:aqu[ií]|nuestro)|einzig\p{L}*\s+(?:weg|möglichkeit|kanal)|nur über (?:uns|unser\p{L}*)|एकमात्र (?:तरीका|विकल्प|माध्यम)|唯一(?:渠道|办法|方式)|只能通过(?:我们|本平台)/iu;
+const adverseIssue = /\b(?:d[ií]vidas?|d[eé]bitos?|debts?|deudas?|schulden|consequ[eê]ncias|consequences|consecuencias|folgen)\b|कर्ज़|कर्ज|परिणाम|债务|后果/iu;
+const negatedOffer = /(?:\b(?:não|nunca|do not|don['’]t|never|no|nicht|kein\p{L}*)\s+(?:oferecemos\s+|ofrecemos\s+|offer\s+)?|नहीं\s*|不要\s*)$/iu;
+
+function inspectCommercial(sentences, claims) {
+  const offer = sentences.find(sentence => commercialOffers.some(pattern => {
+    const match = pattern.exec(sentence);
+    return match && !negatedOffer.test(sentence.slice(0, match.index));
+  }));
+  const issues = sentences.filter(sentence => adverseIssue.test(sentence));
+  const pressure = issues.find(sentence => signals.urgency.some(pattern => pattern.test(sentence))) ||
+    issues.find(sentence => signals.loss.some(pattern => pattern.test(sentence)));
+  const exclusive = sentences.find(sentence => exclusiveChannel.test(sentence) &&
+    (claimTerms.test(sentence) || adverseIssue.test(sentence) || actions.pay.test(sentence)));
+  const claim = claims[0] || pressure || offer;
+  const absent = { answer: 'notDetected', citations: [] };
+  return {
+    sales: offer ? { answer: 'yes', excerpt: offer, reason: 'commercialOffer', citations: [] } : { ...absent, reason: 'commercialNoOffer' },
+    truthMix: claim ? { answer: 'verifyClaims', excerpt: claim, reason: 'commercialCheckTruth', citations: [] } : { ...absent, reason: 'commercialNoClaim' },
+    exaggeration: pressure ? { answer: 'commercialIndication', excerpt: pressure, reason: 'commercialCheckSeverity', citations: [] } : { ...absent, reason: 'commercialNoSeverity' },
+    necessity: exclusive ? { answer: 'commercialIndication', excerpt: exclusive, reason: 'commercialCheckNecessity', citations: [] } : { ...absent, reason: 'commercialNoNecessity' },
+  };
+}
 
 function namedCreditors(text) {
   const mentions = new Set();
@@ -91,14 +122,16 @@ export function examine(input, kind, locale = 'pt-BR') {
     return excerpt ? [{ type, excerpt }] : [];
   });
   const message = kind === 'message' || kind === 'file';
+  const claimExcerpts = message ? [...new Set(sentences.filter(sentence => namedCreditors(sentence).length ||
+    (claimTerms.test(sentence) && claimQualifier.test(sentence))))].slice(0, 4) : [];
   return {
     signals: detected,
     actions: Object.entries(actions).filter(([, regex]) => regex.test(safeText)).map(([type]) => type),
     domains: [...domains].slice(0, 6),
     senderDomain: senderDomain ?? '',
     companyMentions: message ? namedCreditors(safeText) : [],
-    claimExcerpts: message ? [...new Set(sentences.filter(sentence => namedCreditors(sentence).length ||
-      (claimTerms.test(sentence) && claimQualifier.test(sentence))))].slice(0, 4) : [],
+    claimExcerpts,
+    commercial: message ? inspectCommercial(sentences, claimExcerpts) : checkCommercial(null, []),
     injected: injectedInstructions.test(safeText),
   };
 }
@@ -143,6 +176,8 @@ export function makeQueries({ kind, subject, locale, market }, observations, pla
 
 const validFindings = new Set(['confirmed', 'contradicted', 'unconfirmed', 'omitted']);
 export const commercialTopics = ['sales', 'truthMix', 'exaggeration', 'necessity'];
+const normalizeQuote = value => value.normalize('NFKC').replace(/\s+/gu, ' ').trim().toLowerCase();
+const matchingQuote = (quote, text) => typeof quote === 'string' && normalizeQuote(quote).length >= 12 && normalizeQuote(text).includes(normalizeQuote(quote));
 
 export function checkFindings(result, sources) {
   const byId = new Map(sources.map(source => [source.id, source]));
@@ -150,20 +185,23 @@ export function checkFindings(result, sources) {
   return result.findings.slice(0, 8).flatMap(row => {
     if (typeof row?.claim !== 'string' || typeof row.explanation !== 'string') return [];
     const citations = Array.isArray(row.sourceIds) ? [...new Set(row.sourceIds.filter(id => byId.has(id)))].slice(0, 5) : [];
-    const normalize = value => value.normalize('NFKC').replace(/\s+/gu, ' ').trim().toLowerCase();
-    const quote = typeof row.supportQuote === 'string' ? normalize(row.supportQuote) : '';
-    const hasSupport = quote.length >= 12 && citations.some(id => normalize(byId.get(id).excerpt ?? '').includes(quote));
+    const hasSupport = citations.some(id => matchingQuote(row.supportQuote, byId.get(id).excerpt ?? ''));
     const status = hasSupport && validFindings.has(row.status) ? row.status : 'unconfirmed';
     return [{ claim: redact(row.claim).slice(0, 260), explanation: redact(row.explanation).slice(0, 480), status, citations }];
   });
 }
 
-export function checkCommercial(result, sources) {
+export function checkCommercial(result, sources, { local = {}, text = '' } = {}) {
   const rows = Array.isArray(result?.commercial) ? result.commercial.slice(0, 8) : [];
   return Object.fromEntries(commercialTopics.map(topic => {
+    const fallback = local[topic] ?? { answer: 'unknown', citations: [] };
+    if (topic === 'sales' && fallback.answer === 'yes') return [topic, fallback];
     const row = rows.find(item => item?.topic === topic);
-    const status = row?.answer === 'yes' ? 'confirmed' : row?.answer === 'no' ? 'contradicted' : 'unconfirmed';
-    const [finding] = checkFindings({ findings: [{ ...row, claim: topic, explanation: '', status }] }, sources);
-    return [topic, { answer: finding.status === 'unconfirmed' ? 'unknown' : row.answer, citations: finding.citations }];
+    if (!row || !['yes', 'no'].includes(row.answer) || !matchingQuote(row.messageQuote, text)) return [topic, fallback];
+    const excerpt = redact(row.messageQuote.trim());
+    if (topic === 'sales') return row.answer === 'yes' ? [topic, { answer: 'yes', excerpt, reason: 'commercialOffer', citations: [] }] : [topic, fallback];
+    const citations = sources.filter(source => Array.isArray(row.sourceIds) && row.sourceIds.includes(source.id) &&
+      matchingQuote(row.supportQuote, source.excerpt ?? '')).slice(0, 5).map(source => source.id);
+    return [topic, citations.length ? { answer: row.answer, excerpt, reason: 'commercialCompared', citations } : fallback];
   }));
 }

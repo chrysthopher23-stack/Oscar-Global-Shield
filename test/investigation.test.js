@@ -104,6 +104,43 @@ test('pressure signals include full readable sentences after redaction', () => {
   assert.deepEqual(signals, [{ type: 'loss', excerpt: loss }, { type: 'urgency', excerpt: urgency }]);
 });
 
+test('local commercial review quotes offers and flags what still needs verification', async () => {
+  const offer = 'Negocie com até 99% de desconto!';
+  const debt = 'Seu CPF [ID] foi associado a uma dívida com Lojas Horizonte, passível de recuperação imediata.';
+  const content = `${debt.replace('[ID]', '***.12*.***-34')}\n${offer}\nSimule um acordo com desconto.`;
+  const run = await completed(startRun('session', input({ locale: 'pt-BR', content }), {}));
+  assert.deepEqual(run.commercial.sales, { answer: 'yes', excerpt: offer, reason: 'commercialOffer', citations: [] });
+  assert.equal(run.commercial.truthMix.answer, 'verifyClaims');
+  assert.equal(run.commercial.truthMix.excerpt, debt);
+  assert.equal(run.commercial.exaggeration.answer, 'commercialIndication');
+  assert.equal(run.commercial.exaggeration.excerpt, debt);
+  assert.equal(run.commercial.necessity.answer, 'notDetected');
+
+  const invoice = examine('Sua fatura está em aberto. Pague até sexta. Não oferecemos descontos de até 90%.', 'message');
+  assert.equal(invoice.commercial.sales.answer, 'notDetected');
+  const exclusive = examine('O único canal para pagar a dívida é nosso portal.', 'message');
+  assert.equal(exclusive.commercial.necessity.answer, 'commercialIndication');
+  for (const [locale, phrase] of Object.entries({ en: 'Buy now and get a discount.', es: 'Aprovecha el descuento.',
+    de: 'Jetzt kaufen und Rabatt erhalten.', hi: '20% तक की छूट पाएँ।', 'zh-CN': '立即领取优惠券。' })) {
+    assert.equal(examine(phrase, 'message', locale).commercial.sales.answer, 'yes', locale);
+  }
+});
+
+test('commercial fact checks keep local evidence and require matching message and source quotes', () => {
+  const text = 'Your debt with Example must be paid today. Get a discount on a payment plan.';
+  const local = examine(text, 'message', 'en').commercial;
+  const sources = [{ id: 'S1', excerpt: 'The official deadline is next month.' }, { id: 'S2', excerpt: 'A search result about an unrelated organization.' }];
+  const row = { topic: 'exaggeration', answer: 'yes', messageQuote: 'Your debt with Example must be paid today.',
+    supportQuote: sources[0].excerpt, sourceIds: ['S1', 'S2'] };
+  const modelSales = { topic: 'sales', answer: 'no', messageQuote: 'Get a discount on a payment plan.' };
+  const verified = checkCommercial({ commercial: [row, modelSales] }, sources, { local, text });
+  assert.deepEqual(verified.exaggeration, { answer: 'yes', excerpt: row.messageQuote, reason: 'commercialCompared', citations: ['S1'] });
+  assert.deepEqual(verified.sales, local.sales);
+  for (const invalid of [{ ...row, messageQuote: 'A phrase absent from the message.' }, { ...row, sourceIds: ['S2'] }]) {
+    assert.deepEqual(checkCommercial({ commercial: [invalid] }, sources, { local, text }).exaggeration, local.exaggeration);
+  }
+});
+
 test('business map separates a named creditor from a same-domain indication without confirming the sender', async () => {
   const content = 'De: atendimento@avisos.example.org\nSeu CPF ***.12*.***-34 tem dívida com Lojas Horizonte e Grupo Ipê e pode ser cobrada. Negocie agora.';
   const queries = [];
