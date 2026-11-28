@@ -1,8 +1,8 @@
 import { isIP } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
 
-export const primaryModel = 'gemini-4-hydrogen';
-export const backupModel = 'gemini-3.8-flash';
+export const primaryModel = 'gemini-3.8-flash';
+export const backupModel = 'gemini-4-hydrogen';
 
 export class GeminiLimiter {
   #attempts = [];

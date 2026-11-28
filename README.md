@@ -48,7 +48,7 @@ npm ci
 npm start
 ```
 
-Abra [a aplicação local](http://localhost:8765). Para experimentar, clique em **Carregar exemplo**, autorize a consulta externa e selecione **Investigar com fontes**. O Keenable tem uma rota pública sem chave. Com a opção desligada, **Analisar texto localmente** identifica sinais de engenharia social e informa o alcance da análise no relatório. Ao editar o texto, a autorização de consulta é reiniciada.
+Abra [a aplicação local](http://localhost:8765), forneça o material e pressione **Analisar**. Com a consulta externa autorizada, o Keenable pode pesquisar pela rota pública sem chave. Com a opção desligada, o app analisa o texto localmente e informa o alcance da análise no relatório. Ao editar o conteúdo, a autorização de consulta é reiniciada.
 
 Para usar Gemini, copie `.env.example` para `.env` e preencha `GEMINI_API_KEY` com a chave do projeto autorizado. O mesmo arquivo documenta as variáveis opcionais dos parceiros. Reinicie o servidor depois de mudar a configuração. Execute `npm test` para validar o fluxo e os controles.
 

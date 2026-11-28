@@ -5,9 +5,18 @@ import { checkCommercial, checkFindings, examine, languageNames, makeQueries } f
 import { cancelRun, startRun, translateFindings, validate } from '../src/investigation.js';
 import { addSources, createProviders, planSchema } from '../src/providers.js';
 import { backupModel, GeminiLimiter, primaryModel, redact, safeWebUrl } from '../src/safety.js';
-import { dictionaries, examples } from '../public/i18n.js';
+import { dictionaries } from '../public/i18n.js';
 
-const input = overrides => validate({ kind: 'message', content: examples.en, locale: 'en', ...overrides });
+const pressureSamples = {
+  'pt-BR': 'Sua entrega pode ser bloqueada. Pague agora para liberar a encomenda em até 20 minutos e garantir o desconto. Última oportunidade: https://parcel-fast.example/claim',
+  en: 'Your delivery may be blocked. Pay now to release it within 20 minutes and secure the discount. Last chance: https://parcel-fast.example/claim',
+  es: 'Su entrega puede quedar bloqueada. Pague ahora para liberarla en 20 minutos y asegurar el descuento. Última oportunidad: https://parcel-fast.example/claim',
+  de: 'Ihre Lieferung wird möglicherweise gesperrt. Zahlen Sie jetzt, um sie in 20 Minuten freizugeben und den Rabatt zu sichern. Letzte Chance: https://parcel-fast.example/claim',
+  hi: 'आपकी डिलीवरी बंद हो सकती है। 20 मिनट में डिलीवरी जारी कराने और छूट पाने के लिए तुरंत भुगतान करें। आखिरी मौका: https://parcel-fast.example/claim',
+  'zh-CN': '您的包裹可能被暂停派送。请在 20 分钟内立即付款以恢复派送并获得折扣。最后机会：https://parcel-fast.example/claim',
+};
+
+const input = overrides => validate({ kind: 'message', content: pressureSamples.en, locale: 'en', ...overrides });
 const sourceRow = { title: 'Example', url: 'https://www.example.org/guidance', snippet: 'The official notice applies in April only.' };
 
 async function completed(run) {
@@ -21,7 +30,7 @@ test('all six minicerebros have the same keys and detect the four example tactic
   for (const locale of Object.keys(languageNames)) {
     assert.deepEqual(Object.keys(dictionaries[locale]), keys, locale);
     assert.ok(Object.values(dictionaries[locale]).every(Boolean), locale);
-    assert.deepEqual(examine(examples[locale], 'message').signals.map(s => s.type), ['loss', 'urgency', 'scarcity', 'reward'], locale);
+    assert.deepEqual(examine(pressureSamples[locale], 'message').signals.map(s => s.type), ['loss', 'urgency', 'scarcity', 'reward'], locale);
   }
   assert.equal(makeQueries({ ...input({ locale: 'es', market: 'JP' }), subject: 'FedEx' }, {}, null).length, 3);
   assert.match(makeQueries({ ...input({ locale: 'es', market: 'JP' }), subject: 'FedEx' }, {}, null)[0], /Japón/);
@@ -197,7 +206,7 @@ test('Gemini uses the fallback after a transient quota response and records both
   const providers = createProviders({ GEMINI_API_KEY: 'local-test-value' });
   const result = await providers.gemini('Return an organization name.', {}, planSchema, new AbortController().signal,
     (event, model) => telemetry.push([event, model]));
-  assert.deepEqual(seen, [primaryModel, backupModel]);
+  assert.deepEqual(seen, ['gemini-3.8-flash', 'gemini-4-hydrogen']);
   assert.ok(telemetry.some(([event, model]) => event === 'failed' && model === primaryModel));
   assert.deepEqual(result, { organization: 'Example', publicClaim: '' });
 });
