@@ -124,9 +124,7 @@ textarea::placeholder, input::placeholder { color: #b7c3c9; }
   --analyze-spectrum: conic-gradient(
     from var(--analyze-angle, 0deg),
     #20dc73 0deg,
-    #27e5ed 90deg,
-    #4869e8 180deg,
-    #8b67d6 270deg,
+    #27e5ed 180deg,
     #20dc73 360deg
   );
   display: grid;
