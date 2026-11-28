@@ -1,6 +1,6 @@
 const keys = [
-  'slogan','headline','verify','heroDescription','agent','home','history','integrations','help','simple','detailed','toSimple','toDetailed','language',
-  'newCase','message','link','company','file','content','subject','subjectHint','market','anyMarket','consent','fileHint',
+  'slogan','headline','verify','heroLineOne','heroLineTwo','agent','home','history','integrations','help','simple','detailed','toSimple','toDetailed','language',
+  'newCase','message','link','company','file','content','subject','subjectHint','market','anyMarket','consent','fileHint','attachFile',
   'result','emptyTitle','emptyText','showReport','case','progress','stop','timeline','sources','export','findings','signals','relationships',
   'running','completed','cancelled','failed','pressure','inconclusive','safeActions','guidance','noSignals','noSources','noFindings','noDomains','noCases',
   'observed','candidate','unconfirmed','confirmed','contradicted','omitted','loss','urgency','scarcity','reward','click','pay','data','requestedActions',
@@ -9,43 +9,43 @@ const keys = [
 ];
 
 const rows = {
-  'pt-BR': `Antes de confiar, verifique.|Antes de confiar,|verifique.|Investigue mensagens, links, empresas e cobranças antes de tomar uma decisão.|Agente de investigação|Início|Histórico|Integrações|Ajuda|Modo simplificado|Modo detalhado|Modo simplificado|Modo detalhado|Idioma
-  Nova investigação|Mensagem / E-mail|Link|Empresa|Arquivo|Cole a mensagem, informe um endereço ou digite o assunto que deseja investigar.|Nome público para pesquisa|Ex. marca ou órgão citado|País ou região|Qualquer região|Autorizar consulta a serviços externos. Use só conteúdo que você pode compartilhar.|Escolher arquivo de texto, e-mail .eml ou Markdown
+  'pt-BR': `Antes de confiar, verifique.|Antes de confiar,|verifique.|Investigue mensagens, links, empresas e|cobranças antes de tomar uma decisão.|Agente de investigação|Início|Histórico|Integrações|Ajuda|Modo simplificado|Modo detalhado|Modo simplificado|Modo detalhado|Idioma
+  Nova investigação|Mensagem / E-mail|Link|Empresa|Arquivo|Cole uma mensagem ou link, ou escreva sua pergunta.|Nome público para pesquisa|Ex. marca ou órgão citado|País ou região|Qualquer região|Autorizar consulta a serviços externos. Use só conteúdo que você pode compartilhar.|Formatos aceitos (.txt, .eml, .md, .csv, .json)|Anexar arquivo
   Resultado da análise|O que você quer verificar?|Envie o conteúdo para a Soteria identificar sinais de pressão e procurar evidências.|Ver relatório detalhado|Investigação|Progresso da investigação|Parar investigação|Linha do tempo|Fontes consultadas|Baixar auditoria|Verificação factual|Engenharia social|Vínculos e identidade
   Em andamento|Concluída|Interrompida|Falhou|Sinais de pressão na mensagem|Verificação inconclusiva|O que fazer agora?|Consulte o canal oficial por um endereço conhecido antes de informar dados, pagar ou seguir instruções da mensagem.|Nenhum dos gatilhos previstos foi detectado. A mensagem ainda pode exigir verificação.|Nenhuma fonte externa disponível nesta investigação.|Nenhuma conclusão factual validada. Consulte as fontes e mantenha a dúvida onde faltam evidências.|Nenhum vínculo verificável disponível.|Nenhuma investigação nesta sessão.
   Domínio observado no conteúdo|Empresa candidata|Não confirmado|Confirmado nas fontes consultadas|Contrariado pelas fontes|Contexto omitido|Medo de perda|Urgência|Escassez|Recompensa|Clicar|Pagar|Fornecer dados|Ações solicitadas na mensagem
   Investigação iniciada|Verificação das evidências|Consulta enviada|Resposta recebida|Aguardando cota|Análise local|Informe um nome público para ajudar na busca|Configurado|Consulta pública|Sem credencial|Conexão apenas|Verifique o conteúdo e tente novamente.|O limite de investigações foi atingido. Aguarde um instante.|Algo impediu a operação. Tente novamente.|Use um arquivo de texto de até 10.000 caracteres.
   Abrir caso|Fontes encontradas|Trecho original|A análise textual foi gerada no idioma original desta investigação. As evidências seguem disponíveis.|Resultados de busca exigem revisão antes de confirmar uma afirmação.|O painel mostra a configuração do servidor. A linha do tempo registra as conexões que responderam durante cada caso.|Informe o conteúdo e, se quiser pesquisar fontes externas, habilite a consulta e indique um nome público ou domínio.|Sinais de pressão e a existência de uma empresa servem como evidências distintas. A identidade do remetente depende de verificação própria.|Tokens de entrada|Tokens de saída|Custo informado|Créditos|Cota restante`,
-  en: `Before you trust, verify.|Before you trust,|verify.|Investigate messages, links, companies and payment requests before making a decision.|Investigation agent|Home|History|Integrations|Help|Simple mode|Detailed mode|Simple mode|Detailed mode|Language
-  New investigation|Message / Email|Link|Company|File|Paste a message, enter an address or describe what you want to investigate.|Public name for research|E.g. the brand or agency named|Country or region|Any region|Allow external lookup. Only include material you can share.|Choose a text, .eml or Markdown file
+  en: `Before you trust, verify.|Before you trust,|verify.|Investigate messages, links, companies|and payment requests before making a decision.|Investigation agent|Home|History|Integrations|Help|Simple mode|Detailed mode|Simple mode|Detailed mode|Language
+  New investigation|Message / Email|Link|Company|File|Paste a message or link, or enter your question.|Public name for research|E.g. the brand or agency named|Country or region|Any region|Allow external lookup. Only include material you can share.|Supported formats (.txt, .eml, .md, .csv, .json)|Attach a file
   Analysis result|What would you like to verify?|Send the content so Soteria can identify pressure tactics and look for evidence.|View detailed report|Investigation|Investigation progress|Stop investigation|Timeline|Sources consulted|Download audit|Fact check|Social engineering|Identity and connections
   In progress|Complete|Stopped|Failed|Pressure tactics detected|Verification inconclusive|What should I do now?|Use a known official address before sharing data, paying or following instructions in the message.|None of the supported tactics were detected. The message may still need verification.|No external sources are available for this investigation.|No factual conclusion was validated. Review the sources and treat unsupported claims as uncertain.|No verifiable connections available.|No investigations in this session.
   Domain found in input|Possible company match|Unconfirmed|Supported by consulted sources|Contradicted by sources|Missing context|Fear of loss|Urgency|Scarcity|Reward|Click|Pay|Share data|Requested actions
   Investigation started|Checking evidence|Request sent|Response received|Waiting for quota|Local analysis|Add a public name to help the search|Configured|Public lookup|Credentials missing|Connection only|Check your input and try again.|The investigation limit was reached. Wait a moment.|Something blocked the operation. Try again.|Use a text file of up to 10,000 characters.
   Open case|Sources found|Original excerpt|The written analysis was generated in the original language for this case. The evidence is still available.|Search results need review before a claim can be confirmed.|This panel shows server configuration. The timeline records providers that replied during each case.|Enter the content. To search externally, enable lookup and provide a public name or domain.|Pressure tactics and company existence are distinct evidence. Sender identity requires its own verification.|Input tokens|Output tokens|Reported cost|Credits|Remaining quota`,
-  es: `Antes de confiar, verifica.|Antes de confiar,|verifica.|Investiga mensajes, enlaces, empresas y cobros antes de decidir.|Agente de investigación|Inicio|Historial|Integraciones|Ayuda|Modo sencillo|Modo detallado|Modo sencillo|Modo detallado|Idioma
-  Nueva investigación|Mensaje / Correo|Enlace|Empresa|Archivo|Pega el mensaje, indica una dirección o escribe el asunto que quieres investigar.|Nombre público para la búsqueda|P. ej., la marca u organismo citado|País o región|Cualquier región|Permitir consultas externas. Incluye solo contenido que puedas compartir.|Elige un archivo de texto, .eml o Markdown
+  es: `Antes de confiar, verifica.|Antes de confiar,|verifica.|Investiga mensajes, enlaces, empresas|y cobros antes de decidir.|Agente de investigación|Inicio|Historial|Integraciones|Ayuda|Modo sencillo|Modo detallado|Modo sencillo|Modo detallado|Idioma
+  Nueva investigación|Mensaje / Correo|Enlace|Empresa|Archivo|Pega un mensaje o enlace, o escribe tu pregunta.|Nombre público para la búsqueda|P. ej., la marca u organismo citado|País o región|Cualquier región|Permitir consultas externas. Incluye solo contenido que puedas compartir.|Formatos admitidos (.txt, .eml, .md, .csv, .json)|Adjuntar archivo
   Resultado del análisis|¿Qué quieres verificar?|Envía el contenido para que Soteria identifique señales de presión y busque pruebas.|Ver informe detallado|Investigación|Progreso de la investigación|Detener investigación|Cronología|Fuentes consultadas|Descargar auditoría|Verificación de hechos|Ingeniería social|Identidad y relaciones
   En curso|Completada|Detenida|Fallida|Señales de presión detectadas|Verificación no concluyente|¿Qué hago ahora?|Consulta la dirección oficial que ya conoces antes de dar datos, pagar o seguir instrucciones.|No se detectaron las tácticas previstas. El mensaje aún puede requerir verificación.|No hay fuentes externas disponibles para este caso.|No se validó ninguna conclusión factual. Revisa las fuentes y mantén la duda cuando falten pruebas.|No se dispone de relaciones verificables.|No hay investigaciones en esta sesión.
   Dominio detectado en el contenido|Posible empresa|Sin confirmar|Respaldado por las fuentes consultadas|Contradicho por las fuentes|Contexto omitido|Miedo a perder algo|Urgencia|Escasez|Recompensa|Hacer clic|Pagar|Dar datos|Acciones solicitadas
   Investigación iniciada|Verificando las pruebas|Consulta enviada|Respuesta recibida|Esperando cuota|Análisis local|Indica un nombre público para facilitar la búsqueda|Configurado|Consulta pública|Faltan credenciales|Solo conexión|Revisa el contenido e inténtalo de nuevo.|Se alcanzó el límite de investigaciones. Espera un momento.|Algo impidió la operación. Inténtalo de nuevo.|Usa un archivo de texto de hasta 10.000 caracteres.
   Abrir caso|Fuentes encontradas|Extracto original|El análisis escrito se generó en el idioma original del caso. Las pruebas siguen disponibles.|Revisa los resultados antes de confirmar una afirmación.|Este panel muestra la configuración del servidor. La cronología registra los proveedores que respondieron en cada caso.|Introduce el contenido. Para buscar fuentes externas, autoriza la consulta e indica un nombre público o un dominio.|La presión y la existencia de la empresa son indicios distintos. La identidad del remitente debe comprobarse por separado.|Tokens de entrada|Tokens de salida|Costo informado|Créditos|Cuota restante`,
-  de: `Erst prüfen, dann vertrauen.|Erst prüfen,|dann vertrauen.|Prüfe Nachrichten, Links, Unternehmen und Zahlungsaufforderungen vor deiner Entscheidung.|Ermittlungsassistentin|Start|Verlauf|Integrationen|Hilfe|Einfacher Modus|Detailansicht|Einfacher Modus|Detailansicht|Sprache
-  Neue Untersuchung|Nachricht / E-Mail|Link|Unternehmen|Datei|Füge eine Nachricht ein oder gib eine Adresse oder ein Thema ein.|Öffentlicher Name für die Recherche|Z. B. genannte Marke oder Behörde|Land oder Region|Alle Regionen|Externe Abfragen erlauben. Gib nur Inhalte ein, die du teilen darfst.|Text-, .eml- oder Markdown-Datei auswählen
+  de: `Erst prüfen, dann vertrauen.|Erst prüfen,|dann vertrauen.|Prüfe Nachrichten, Links, Unternehmen|und Zahlungsaufforderungen vor deiner Entscheidung.|Ermittlungsassistentin|Start|Verlauf|Integrationen|Hilfe|Einfacher Modus|Detailansicht|Einfacher Modus|Detailansicht|Sprache
+  Neue Untersuchung|Nachricht / E-Mail|Link|Unternehmen|Datei|Füge eine Nachricht oder einen Link ein oder gib deine Frage ein.|Öffentlicher Name für die Recherche|Z. B. genannte Marke oder Behörde|Land oder Region|Alle Regionen|Externe Abfragen erlauben. Gib nur Inhalte ein, die du teilen darfst.|Unterstützte Formate (.txt, .eml, .md, .csv, .json)|Datei anhängen
   Prüfergebnis|Was möchtest du prüfen?|Sende den Inhalt, damit Soteria Druckmittel erkennt und nach Belegen sucht.|Detailbericht ansehen|Untersuchung|Untersuchungsfortschritt|Untersuchung stoppen|Zeitverlauf|Geprüfte Quellen|Prüfprotokoll laden|Faktenprüfung|Social Engineering|Identität und Verbindungen
   Läuft|Abgeschlossen|Angehalten|Fehlgeschlagen|Druckmittel erkannt|Prüfung ohne eindeutiges Ergebnis|Was kann ich jetzt tun?|Nutze eine bekannte offizielle Adresse, bevor du Daten teilst, zahlst oder Anweisungen befolgst.|Keine der unterstützten Taktiken erkannt. Die Nachricht kann trotzdem eine Prüfung erfordern.|Für diese Untersuchung liegen keine externen Quellen vor.|Keine Tatsachenfeststellung belegt. Prüfe die Quellen und behandle unbelegte Aussagen als unsicher.|Keine überprüfbaren Verbindungen verfügbar.|Keine Untersuchungen in dieser Sitzung.
   Im Inhalt erkannte Domain|Möglicher Unternehmenstreffer|Unbestätigt|Durch geprüfte Quellen gestützt|Von Quellen widerlegt|Fehlender Kontext|Verlustangst|Zeitdruck|Knappheit|Belohnung|Klicken|Zahlen|Daten angeben|Geforderte Handlungen
   Untersuchung gestartet|Belege werden geprüft|Anfrage gesendet|Antwort erhalten|Warten auf Kontingent|Lokale Analyse|Öffentlichen Namen für die Suche angeben|Konfiguriert|Öffentliche Abfrage|Zugangsdaten fehlen|Nur Verbindung|Prüfe die Eingabe und versuche es erneut.|Das Untersuchungslimit ist erreicht. Bitte kurz warten.|Ein Problem hat den Vorgang verhindert. Versuche es erneut.|Verwende eine Textdatei mit bis zu 10.000 Zeichen.
   Fall öffnen|Gefundene Quellen|Originalauszug|Die Textanalyse wurde in der ursprünglichen Sprache des Falls erstellt. Die Belege bleiben verfügbar.|Suchtreffer müssen vor der Bestätigung einer Aussage überprüft werden.|Diese Ansicht zeigt die Serverkonfiguration. Im Zeitverlauf stehen die Anbieter, die während des Falls geantwortet haben.|Gib den Inhalt ein. Erlaube für die externe Suche eine Abfrage und gib einen öffentlichen Namen oder eine Domain ein.|Druckmittel und die Existenz eines Unternehmens sind unterschiedliche Indizien. Die Absenderidentität muss separat geprüft werden.|Eingabetokens|Ausgabetokens|Gemeldete Kosten|Guthaben|Verbleibendes Kontingent`,
-  hi: `भरोसा करने से पहले जाँचें।|भरोसा करने से पहले|जाँचें।|निर्णय लेने से पहले संदेशों, लिंक, कंपनियों और भुगतान अनुरोधों की जाँच करें।|जाँच एजेंट|मुखपृष्ठ|इतिहास|एकीकरण|सहायता|सरल मोड|विस्तृत मोड|सरल मोड|विस्तृत मोड|भाषा
-  नई जाँच|संदेश / ईमेल|लिंक|कंपनी|फ़ाइल|संदेश चिपकाएँ या जाँच के लिए पता या विषय लिखें।|खोज के लिए सार्वजनिक नाम|जैसे उल्लिखित ब्रांड या संस्था|देश या क्षेत्र|कोई भी क्षेत्र|बाहरी खोज की अनुमति दें। केवल साझा करने योग्य सामग्री दें।|टेक्स्ट, .eml या Markdown फ़ाइल चुनें
+  hi: `भरोसा करने से पहले जाँचें।|भरोसा करने से पहले|जाँचें।|निर्णय लेने से पहले संदेशों, लिंक, कंपनियों|और भुगतान अनुरोधों की जाँच करें।|जाँच एजेंट|मुखपृष्ठ|इतिहास|एकीकरण|सहायता|सरल मोड|विस्तृत मोड|सरल मोड|विस्तृत मोड|भाषा
+  नई जाँच|संदेश / ईमेल|लिंक|कंपनी|फ़ाइल|संदेश या लिंक पेस्ट करें, या अपना सवाल लिखें।|खोज के लिए सार्वजनिक नाम|जैसे उल्लिखित ब्रांड या संस्था|देश या क्षेत्र|कोई भी क्षेत्र|बाहरी खोज की अनुमति दें। केवल साझा करने योग्य सामग्री दें।|समर्थित फ़ॉर्मैट (.txt, .eml, .md, .csv, .json)|फ़ाइल संलग्न करें
   विश्लेषण का परिणाम|आप क्या जाँचना चाहते हैं?|सामग्री भेजें ताकि Soteria दबाव के संकेत और सबूत खोज सके।|विस्तृत रिपोर्ट देखें|जाँच|जाँच की प्रगति|जाँच रोकें|समयरेखा|देखे गए स्रोत|ऑडिट डाउनलोड करें|तथ्य जाँच|सोशल इंजीनियरिंग|पहचान और संबंध
   जारी है|पूरी हुई|रोक दी गई|विफल|दबाव के संकेत मिले|जाँच अनिर्णायक|अब क्या करें?|जानकारी देने, भुगतान करने या निर्देश मानने से पहले किसी ज्ञात आधिकारिक पते से पुष्टि करें।|पहचानी जाने वाली कोई चाल नहीं मिली। संदेश की जाँच फिर भी ज़रूरी हो सकती है।|इस जाँच के लिए कोई बाहरी स्रोत उपलब्ध नहीं है।|कोई तथ्यात्मक निष्कर्ष प्रमाणित नहीं हुआ। स्रोतों की समीक्षा करें और अप्रमाणित दावों को अनिश्चित मानें।|कोई सत्यापन योग्य संबंध उपलब्ध नहीं है।|इस सत्र में कोई जाँच नहीं है।
   सामग्री में मिला डोमेन|संभावित कंपनी|अपुष्ट|देखे गए स्रोतों से पुष्ट|स्रोतों से खंडित|छूटा हुआ संदर्भ|खोने का डर|जल्दबाज़ी|कमी|इनाम|क्लिक करना|भुगतान करना|डेटा देना|माँगी गई कार्रवाइयाँ
   जाँच शुरू हुई|सबूतों की जाँच|अनुरोध भेजा गया|उत्तर मिला|कोटे की प्रतीक्षा|स्थानीय विश्लेषण|खोज में मदद के लिए सार्वजनिक नाम दें|कॉन्फ़िगर किया गया|सार्वजनिक खोज|प्रमाण-पत्र उपलब्ध नहीं|केवल कनेक्शन|सामग्री जाँचें और फिर प्रयास करें।|जाँच की सीमा पूरी हो गई है। कुछ देर रुकें।|कार्रवाई नहीं हो सकी। फिर प्रयास करें।|10,000 वर्णों तक की टेक्स्ट फ़ाइल इस्तेमाल करें।
   मामला खोलें|मिले स्रोत|मूल अंश|लिखित विश्लेषण इस मामले की मूल भाषा में बनाया गया है। सबूत उपलब्ध हैं।|दावे की पुष्टि से पहले खोज परिणामों की समीक्षा करें।|यह पैनल सर्वर का कॉन्फ़िगरेशन दिखाता है। समयरेखा में प्रत्येक मामले में उत्तर देने वाली सेवाएँ हैं।|सामग्री डालें। बाहरी खोज के लिए अनुमति दें और सार्वजनिक नाम या डोमेन लिखें।|दबाव की चालें और कंपनी का अस्तित्व अलग संकेत हैं। प्रेषक की पहचान की स्वतंत्र जाँच करें।|इनपुट टोकन|आउटपुट टोकन|बताई गई लागत|क्रेडिट|शेष कोटा`,
-  'zh-CN': `先核实，再信任。|先核实，|再信任。|在作出决定前，核查消息、链接、企业和付款要求。|调查助手|首页|历史记录|集成服务|帮助|简洁模式|详细模式|简洁模式|详细模式|语言
-  新建调查|消息 / 邮件|链接|企业|文件|粘贴消息，或输入需要调查的网址或主题。|用于搜索的公开名称|例如提到的品牌或机构|国家或地区|不限地区|允许查询外部服务。仅提交可以分享的内容。|选择文本、.eml 或 Markdown 文件
+  'zh-CN': `先核实，再信任。|先核实，|再信任。|在作出决定前，|核查消息、链接、企业和付款要求。|调查助手|首页|历史记录|集成服务|帮助|简洁模式|详细模式|简洁模式|详细模式|语言
+  新建调查|消息 / 邮件|链接|企业|文件|粘贴消息或链接，或输入您的问题。|用于搜索的公开名称|例如提到的品牌或机构|国家或地区|不限地区|允许查询外部服务。仅提交可以分享的内容。|支持的格式（.txt、.eml、.md、.csv、.json）|添加附件
   分析结果|您想核查什么？|提交内容，让 Soteria 识别施压手段并查找证据。|查看详细报告|调查|调查进度|停止调查|时间线|已查阅的来源|下载审计记录|事实核查|社会工程|身份与关联
   进行中|已完成|已停止|失败|发现施压线索|核查尚无定论|现在怎么办？|提供数据、付款或按消息中的指示操作前，请通过已知的官方地址核实。|未发现受支持的施压手段，仍可能需要核查该消息。|本次调查没有可用的外部来源。|事实结论尚未得到验证。请查看来源，并对缺乏证据的说法保持疑问。|暂时没有可核实的关联。|本次会话没有调查记录。
   内容中发现的域名|可能匹配的企业|未确认|有已查阅来源支持|与来源矛盾|缺少背景|损失恐惧|紧迫感|稀缺性|奖励|点击|付款|提供数据|消息要求的操作
@@ -194,6 +194,19 @@ dictionaries.es.relationships = 'Identificación empresarial';
 dictionaries.de.relationships = 'Unternehmensidentität';
 dictionaries.hi.relationships = 'व्यावसायिक पहचान';
 dictionaries['zh-CN'].relationships = '企业身份';
+
+const evidenceLabels = {
+  'pt-BR': ['Baixar auditoria', 'Auditoria da investigação', 'Divulgado por uma das partes', 'A autoria da mensagem e a cobrança individual exigem verificação própria.', 'Vínculos revisados com as fontes', 'A consulta externa estava desativada.'],
+  en: ['Download audit', 'Investigation audit', 'Published by one party', 'The sender and the individual payment request must be verified separately.', 'Relationships reviewed against sources', 'External lookup was turned off.'],
+  es: ['Descargar auditoría', 'Auditoría de la investigación', 'Publicado por una de las partes', 'El remitente y el cobro individual requieren una verificación por separado.', 'Relaciones revisadas con fuentes', 'La consulta externa estaba desactivada.'],
+  de: ['Prüfprotokoll laden', 'Prüfprotokoll', 'Von einer Partei veröffentlicht', 'Absender und einzelne Zahlungsaufforderung müssen separat geprüft werden.', 'Beziehungen anhand von Quellen geprüft', 'Die externe Abfrage war deaktiviert.'],
+  hi: ['ऑडिट डाउनलोड करें', 'जाँच का ऑडिट', 'एक पक्ष द्वारा प्रकाशित', 'प्रेषक और व्यक्तिगत भुगतान अनुरोध की अलग से जाँच करें।', 'स्रोतों के आधार पर संबंधों की समीक्षा की गई', 'बाहरी खोज बंद थी।'],
+  'zh-CN': ['下载审计记录', '调查审计记录', '由一方公开发布', '发件人身份和个人付款要求仍需分别核实。', '已根据来源核查企业关系', '本次调查关闭了外部查询。'],
+};
+for (const [locale, labels] of Object.entries(evidenceLabels)) {
+  const [download, auditTitle, published, publishedMeaning, relationshipsReviewed, lookupWasOff] = labels;
+  Object.assign(dictionaries[locale], { export: download, auditTitle, published, publishedMeaning, relationshipsReviewed, lookupWasOff });
+}
 const claimPending = {
   'pt-BR': 'Afirmação da mensagem. A verificação factual está pendente.',
   en: 'Claim from the message. Fact-checking is pending.',
@@ -209,3 +222,129 @@ const companyMatchLabels = {
   de: 'Passende Unternehmen', hi: 'मेल खाने वाली कंपनियाँ', 'zh-CN': '匹配企业',
 };
 for (const [locale, label] of Object.entries(companyMatchLabels)) dictionaries[locale].companyMatches = label;
+
+export const milestones = {
+  started: 'started', localStarted: 'localStarted', signals: 'contentAnalyzed', domainsObserved: 'domainsObserved',
+  imagesReading: 'imagesReading', imagesRead: 'imagesRead',
+  injection: 'injection', searchStarted: 'searchStarted', sources: 'searchStarted', sourcesLocated: 'sourcesLocated',
+  relationshipsMapped: 'relationshipsMapped', relationshipsReviewed: 'relationshipsReviewed', crosscheck: 'crosscheck', factsReviewed: 'factsReviewed',
+  followup: 'followup',
+  reportReady: 'reportReady', lookupEmpty: 'lookupEmpty', needsSubject: 'needsSubject', failed: 'failed', cancelled: 'cancelled',
+};
+
+const homeLabels = {
+  'pt-BR': ['O que foi confirmado', 'O que merece atenção', 'Próximo passo', 'Nenhuma afirmação foi confirmada pelas fontes consultadas.', 'Investigação autônoma', 'Cruzamento de fontes', 'Análise de riscos', 'Relatório claro', 'Proteção e orientação'],
+  en: ['What was confirmed', 'What to watch for', 'Next step', 'The sources reviewed did not confirm any claims.', 'Autonomous investigation', 'Source cross-checking', 'Risk analysis', 'Clear reporting', 'Protection and guidance'],
+  es: ['Qué se confirmó', 'Qué merece atención', 'Próximo paso', 'Las fuentes consultadas no confirmaron ninguna afirmación.', 'Investigación autónoma', 'Contraste de fuentes', 'Análisis de riesgos', 'Informe claro', 'Protección y orientación'],
+  de: ['Was bestätigt wurde', 'Worauf du achten solltest', 'Nächster Schritt', 'Die geprüften Quellen bestätigten keine der Behauptungen.', 'Autonome Untersuchung', 'Quellenabgleich', 'Risikoanalyse', 'Verständlicher Bericht', 'Schutz und Orientierung'],
+  hi: ['क्या पुष्ट हुआ', 'किस पर ध्यान दें', 'अगला कदम', 'देखे गए स्रोतों ने किसी भी दावे की पुष्टि नहीं की।', 'स्वायत्त जाँच', 'स्रोतों की तुलना', 'जोखिम विश्लेषण', 'स्पष्ट रिपोर्ट', 'सुरक्षा और मार्गदर्शन'],
+  'zh-CN': ['已核实的内容', '需要留意的内容', '下一步', '已查阅的来源未能证实任何一项说法。', '自主调查', '交叉核对来源', '风险分析', '清晰的报告', '保护与指引'],
+};
+for (const [locale, labels] of Object.entries(homeLabels)) {
+  const [resultConfirmed, resultAttention, resultNext, resultNoneConfirmed, footerAutonomy, footerSources, footerRisk, footerReport, footerProtection] = labels;
+  Object.assign(dictionaries[locale], { resultConfirmed, resultAttention, resultNext, resultNoneConfirmed, footerAutonomy, footerSources, footerRisk, footerReport, footerProtection });
+}
+
+const siteLabels = {
+  'pt-BR': ['Domínio oficial confirmado', 'A verificação cobre o domínio. Confira ofertas, cobranças e páginas específicas separadamente.'],
+  en: ['Official domain confirmed', 'This check covers the domain. Verify specific offers, payment requests, and pages separately.'],
+  es: ['Dominio oficial confirmado', 'La verificación cubre el dominio. Comprueba por separado las ofertas, los cobros y las páginas específicas.'],
+  de: ['Offizielle Domain bestätigt', 'Die Prüfung gilt für die Domain. Prüfe Angebote, Zahlungsaufforderungen und einzelne Seiten separat.'],
+  hi: ['आधिकारिक डोमेन की पुष्टि हुई', 'यह जाँच डोमेन की है। खास ऑफ़र, भुगतान अनुरोध और पेज अलग से जाँचें।'],
+  'zh-CN': ['已确认官方域名', '此核查针对域名。请另行核实具体优惠、付款请求和页面。'],
+};
+for (const [locale, [siteConfirmed, siteScope]] of Object.entries(siteLabels)) {
+  Object.assign(dictionaries[locale], { siteConfirmed, siteScope });
+}
+
+const businessFields = ['businessContacts', 'businessWebsite', 'businessPhone', 'businessEmail', 'businessAddress', 'noBusinessContacts',
+  'checkDomain', 'checkPayment', 'checkPromotion', 'protectPersonalData', 'ignoreEmbedded'];
+const businessLabels = {
+  'pt-BR': ['Canais da empresa', 'Site oficial', 'Telefone', 'E-mail', 'Endereço divulgado', 'Nenhum canal da empresa foi confirmado com as fontes deste caso.', 'Confira o domínio completo em uma fonte institucional antes de abrir o link.', 'Verifique a cobrança e o beneficiário no canal oficial antes de pagar.', 'Procure a oferta na página oficial e confira suas condições.', 'Envie dados pessoais apenas por um canal oficial que você verificou.', 'Trate as instruções embutidas como parte do material a investigar.'],
+  en: ['Company contacts', 'Official website', 'Phone', 'Email', 'Published address', 'The sources for this case did not verify any company contact channels.', 'Check the full domain against an institutional source before opening the link.', 'Check the charge and payee through an official channel before paying.', 'Find the offer on the official site and check its terms.', 'Share personal data only through an official channel you have verified.', 'Treat embedded instructions as part of the material under review.'],
+  es: ['Canales de la empresa', 'Sitio oficial', 'Teléfono', 'Correo electrónico', 'Dirección publicada', 'Las fuentes de este caso no confirmaron ningún canal de la empresa.', 'Comprueba el dominio completo en una fuente institucional antes de abrir el enlace.', 'Comprueba el cobro y el beneficiario por un canal oficial antes de pagar.', 'Busca la oferta en el sitio oficial y revisa sus condiciones.', 'Comparte datos personales solo por un canal oficial que hayas verificado.', 'Trata las instrucciones incrustadas como parte del material analizado.'],
+  de: ['Unternehmenskontakte', 'Offizielle Website', 'Telefon', 'E-Mail', 'Veröffentlichte Adresse', 'Die Quellen zu diesem Fall bestätigten keine Kontaktkanäle des Unternehmens.', 'Prüfe die vollständige Domain anhand einer institutionellen Quelle, bevor du den Link öffnest.', 'Prüfe die Forderung und den Zahlungsempfänger vor der Zahlung über einen offiziellen Kanal.', 'Suche das Angebot auf der offiziellen Website und prüfe die Bedingungen.', 'Teile persönliche Daten nur über einen geprüften offiziellen Kanal.', 'Behandle eingebettete Anweisungen als Teil des untersuchten Materials.'],
+  hi: ['कंपनी के संपर्क', 'आधिकारिक वेबसाइट', 'फ़ोन', 'ईमेल', 'प्रकाशित पता', 'इस मामले के स्रोतों से कंपनी के किसी संपर्क की पुष्टि नहीं हुई।', 'लिंक खोलने से पहले पूरे डोमेन को किसी संस्थागत स्रोत से जाँचें।', 'भुगतान से पहले आधिकारिक माध्यम से शुल्क और प्राप्तकर्ता की पुष्टि करें।', 'आधिकारिक साइट पर ऑफ़र और उसकी शर्तें देखें।', 'व्यक्तिगत डेटा केवल सत्यापित आधिकारिक माध्यम से साझा करें।', 'छिपे निर्देशों को जाँच की सामग्री का हिस्सा समझें।'],
+  'zh-CN': ['企业联系方式', '官方网站', '电话', '电子邮件', '公开地址', '本案的来源未能证实任何企业联系方式。', '打开链接前，请通过机构来源核对完整域名。', '付款前，请通过官方渠道确认账单和收款方。', '在官方网站查找该优惠并核对条款。', '只通过您已核实的官方渠道提供个人信息。', '将嵌入的指令视为待核查材料的一部分。'],
+};
+for (const [locale, labels] of Object.entries(businessLabels)) {
+  businessFields.forEach((key, index) => { dictionaries[locale][key] = labels[index]; });
+}
+
+const uncheckedContactLabels = {
+  'pt-BR': 'A verificação dos canais da empresa não foi realizada neste caso.',
+  en: 'Company contact channels were not checked in this case.',
+  es: 'En este caso no se comprobaron los canales de contacto de la empresa.',
+  de: 'Die Kontaktkanäle des Unternehmens wurden in diesem Fall nicht geprüft.',
+  hi: 'इस मामले में कंपनी के संपर्क माध्यमों की जाँच नहीं हुई।',
+  'zh-CN': '本次分析未核查企业联系方式。',
+};
+for (const [locale, label] of Object.entries(uncheckedContactLabels)) {
+  dictionaries[locale].businessContactsNotChecked = label;
+}
+const partialChecklist = { 'pt-BR': 'Parcial', en: 'Partial', es: 'Parcial', de: 'Teilweise', hi: 'आंशिक', 'zh-CN': '部分完成' };
+for (const [locale, label] of Object.entries(partialChecklist)) dictionaries[locale].checklistPartial = label;
+
+const checklistFields = ['checklist', 'followup', 'unlocatedChannels', 'businessPublishedWebsite', 'businessRegistration', 'publisherAffiliation', 'insufficientQuote'];
+const checklistLabels = {
+  'pt-BR': ['Checklist da investigação', 'Busca complementar por evidências', 'Dados não localizados', 'Site publicado pela empresa', 'Registro empresarial', 'Declaração da empresa sobre vínculo governamental', 'A evidência disponível foi insuficiente para validar esta afirmação.'],
+  en: ['Investigation checklist', 'Follow-up evidence search', 'Details not found', 'Website published by the company', 'Company registration', 'Company statement on government affiliation', 'The available evidence was insufficient to verify this claim.'],
+  es: ['Lista de verificación', 'Búsqueda complementaria de evidencias', 'Datos no encontrados', 'Sitio publicado por la empresa', 'Registro empresarial', 'Declaración de la empresa sobre su vínculo con el gobierno', 'Las evidencias disponibles fueron insuficientes para verificar esta afirmación.'],
+  de: ['Prüfliste der Untersuchung', 'Weitere Belege gesucht', 'Nicht gefundene Angaben', 'Vom Unternehmen veröffentlichte Website', 'Unternehmensregister', 'Erklärung des Unternehmens zur staatlichen Zugehörigkeit', 'Die verfügbaren Belege reichten zur Prüfung dieser Aussage nicht aus.'],
+  hi: ['जाँच की सूची', 'अतिरिक्त साक्ष्य की खोज', 'जानकारी नहीं मिली', 'कंपनी द्वारा प्रकाशित वेबसाइट', 'कंपनी पंजीकरण', 'सरकारी संबद्धता पर कंपनी का वक्तव्य', 'इस दावे की पुष्टि के लिए उपलब्ध साक्ष्य पर्याप्त नहीं थे।'],
+  'zh-CN': ['调查核查清单', '补充查找证据', '未找到的信息', '企业公布的网站', '企业注册号', '企业关于与政府关系的声明', '现有证据不足以核实此说法。'],
+};
+for (const [locale, labels] of Object.entries(checklistLabels)) {
+  checklistFields.forEach((key, index) => { dictionaries[locale][key] = labels[index]; });
+}
+
+const attachmentFields = ['removeAttachment', 'attachmentLimit', 'attachmentError', 'imageConsent', 'imageConsentInfo',
+  'imageUnavailable', 'imageUnreadable', 'imagesReading', 'imagesRead', 'fileError', 'fileHint'];
+const attachmentLabels = {
+  'pt-BR': ['Remover anexo', 'Adicione até quatro arquivos por análise.', 'Use PNG, JPG ou WebP de até 2 MB, ou um arquivo de texto compatível.', 'Ative a consulta externa para analisar a imagem.', 'A consulta externa envia as imagens ao Gemini para leitura. Use só imagens que você pode compartilhar.', 'O serviço de leitura de imagens está indisponível.', 'A Soteria não conseguiu ler as imagens. Confira se estão legíveis e tente de novo.', 'Lendo as imagens', 'Leitura das imagens', 'O texto digitado e o dos anexos devem somar até 10.000 caracteres. Confira também se os arquivos têm conteúdo.', 'Anexe uma imagem (PNG, JPG ou WebP) ou arquivo de texto (.txt, .eml, .md, .csv, .json).'],
+  en: ['Remove attachment', 'Add up to four files per analysis.', 'Use PNG, JPG or WebP images up to 2 MB, or a supported text file.', 'Enable external lookup to analyze the image.', 'External lookup sends the images to Gemini for reading. Use only images you can share.', 'Image reading is unavailable.', 'Soteria could not read the images. Check that they are legible and try again.', 'Reading images', 'Image review', 'Typed text and text attachments must total at most 10,000 characters. Check that the files contain text.', 'Attach an image (PNG, JPG or WebP) or text file (.txt, .eml, .md, .csv, .json).'],
+  es: ['Quitar adjunto', 'Añade hasta cuatro archivos por análisis.', 'Usa imágenes PNG, JPG o WebP de hasta 2 MB, o un archivo de texto compatible.', 'Activa la consulta externa para analizar la imagen.', 'La consulta externa envía las imágenes a Gemini para que las lea. Usa solo imágenes que puedas compartir.', 'La lectura de imágenes no está disponible.', 'Soteria no pudo leer las imágenes. Comprueba que sean legibles e inténtalo de nuevo.', 'Leyendo imágenes', 'Lectura de imágenes', 'El texto escrito y los archivos deben sumar hasta 10.000 caracteres. Comprueba que los archivos tengan texto.', 'Adjunta una imagen (PNG, JPG o WebP) o un archivo de texto (.txt, .eml, .md, .csv, .json).'],
+  de: ['Anhang entfernen', 'Füge bis zu vier Dateien pro Analyse hinzu.', 'Verwende PNG-, JPG- oder WebP-Bilder bis 2 MB oder eine unterstützte Textdatei.', 'Aktiviere die externe Abfrage, um das Bild auszuwerten.', 'Die externe Abfrage sendet die Bilder zum Lesen an Gemini. Verwende nur Bilder, die du teilen darfst.', 'Die Bildauswertung ist nicht verfügbar.', 'Soteria konnte die Bilder nicht lesen. Prüfe die Lesbarkeit und versuche es erneut.', 'Bilder werden gelesen', 'Bildauswertung', 'Eingegebener und angehängter Text dürfen zusammen höchstens 10.000 Zeichen haben. Prüfe, ob die Dateien Text enthalten.', 'Hänge ein Bild (PNG, JPG oder WebP) oder eine Textdatei (.txt, .eml, .md, .csv, .json) an.'],
+  hi: ['अटैचमेंट हटाएँ', 'हर विश्लेषण में चार तक फ़ाइलें जोड़ें।', '2 MB तक की PNG, JPG या WebP इमेज या समर्थित टेक्स्ट फ़ाइल इस्तेमाल करें।', 'इमेज की जाँच के लिए बाहरी खोज चालू करें।', 'बाहरी खोज चालू करने पर इमेज पढ़ने के लिए Gemini को भेजी जाती हैं। केवल साझा करने योग्य इमेज दें।', 'इमेज पढ़ने की सेवा उपलब्ध नहीं है।', 'Soteria इमेज नहीं पढ़ सकी। साफ़ इमेज देकर दोबारा कोशिश करें।', 'इमेज पढ़ी जा रही हैं', 'इमेज की समीक्षा', 'लिखे हुए और संलग्न टेक्स्ट में कुल 10,000 तक वर्ण हो सकते हैं। देखें कि फ़ाइलों में टेक्स्ट है।', 'इमेज (PNG, JPG या WebP) या टेक्स्ट फ़ाइल (.txt, .eml, .md, .csv, .json) जोड़ें।'],
+  'zh-CN': ['移除附件', '每次分析最多添加四个文件。', '请使用不超过 2 MB 的 PNG、JPG 或 WebP 图片，或使用支持的文本文件。', '请启用外部查询以分析图片。', '外部查询会将图片发送给 Gemini 读取。请只使用可以分享的图片。', '图片读取服务不可用。', 'Soteria 无法读取图片。请确认图片清晰后再试。', '正在读取图片', '图片解读', '输入的文字和附件中的文字总共不得超过 10000 个字符。请确认文件中包含文字。', '添加图片（PNG、JPG 或 WebP）或文本文件（.txt、.eml、.md、.csv、.json）。'],
+};
+for (const [locale, labels] of Object.entries(attachmentLabels)) {
+  attachmentFields.forEach((key, index) => { dictionaries[locale][key] = labels[index]; });
+}
+
+const importFields = ['attachmentError', 'fileHint', 'documentUnreadable', 'companyRegistry'];
+const importLabels = {
+  'pt-BR': ['Use imagens, PDF ou Word (.docx) de até 2 MB, ou um arquivo de texto compatível.', 'Anexe imagens, PDF, Word (.docx) ou arquivos de texto.', 'Não foi possível ler o documento. Use PDF com texto selecionável ou Word (.docx) sem senha.', 'Registro empresarial britânico'],
+  en: ['Use images, PDF or Word (.docx) up to 2 MB, or a supported text file.', 'Attach images, PDF, Word (.docx) or text files.', 'This document could not be read. Use a PDF with selectable text or a Word (.docx) file without a password.', 'UK company register'],
+  es: ['Usa imágenes, PDF o Word (.docx) de hasta 2 MB, o un archivo de texto compatible.', 'Adjunta imágenes, PDF, Word (.docx) o archivos de texto.', 'No se pudo leer el documento. Usa un PDF con texto seleccionable o Word (.docx) sin contraseña.', 'Registro empresarial británico'],
+  de: ['Verwende Bilder, PDF oder Word (.docx) bis 2 MB oder eine unterstützte Textdatei.', 'Bilder, PDF, Word (.docx) oder Textdateien anhängen.', 'Das Dokument konnte nicht gelesen werden. Verwende PDF mit auswählbarem Text oder Word (.docx) ohne Passwort.', 'Britisches Unternehmensregister'],
+  hi: ['2 MB तक की इमेज, PDF या Word (.docx), या समर्थित टेक्स्ट फ़ाइल इस्तेमाल करें।', 'इमेज, PDF, Word (.docx) या टेक्स्ट फ़ाइलें जोड़ें।', 'दस्तावेज़ पढ़ा नहीं जा सका। चुने जा सकने वाले टेक्स्ट वाला PDF या बिना पासवर्ड की Word (.docx) फ़ाइल दें।', 'ब्रिटिश कंपनी रजिस्टर'],
+  'zh-CN': ['请使用不超过 2 MB 的图片、PDF 或 Word（.docx），或受支持的文本文件。', '附加图片、PDF、Word（.docx）或文本文件。', '无法读取文档。请使用含可选中文本的 PDF 或无密码的 Word（.docx）文件。', '英国企业登记册'],
+};
+for (const [locale, labels] of Object.entries(importLabels)) {
+  importFields.forEach((key, index) => { dictionaries[locale][key] = labels[index]; });
+}
+
+const interfaceFields = ['modeControl', 'themeControl', 'simpleChoice', 'detailedChoice', 'heroStudy',
+  'reportSections', 'factConfirmed', 'factEvidence', 'timelineDetails'];
+const interfaceLabels = {
+  'pt-BR': ['Modo de exibição', 'Tema', 'Simplificado', 'Detalhado', 'Investigue mensagens, links, empresas e cobranças.', 'Seções do relatório', 'Confirmado', 'Evidência', 'Ver detalhes'],
+  en: ['View mode', 'Theme', 'Simple', 'Detailed', 'Investigate messages, links, companies, and payment requests.', 'Report sections', 'Confirmed', 'Evidence', 'View details'],
+  es: ['Modo de vista', 'Tema', 'Simplificado', 'Detallado', 'Investiga mensajes, enlaces, empresas y cobros.', 'Secciones del informe', 'Confirmado', 'Evidencia', 'Ver detalles'],
+  de: ['Ansicht', 'Design', 'Einfach', 'Detailliert', 'Prüfe Nachrichten, Links, Unternehmen und Zahlungsaufforderungen.', 'Berichtsabschnitte', 'Bestätigt', 'Beleg', 'Details anzeigen'],
+  hi: ['दृश्य मोड', 'थीम', 'सरल', 'विस्तृत', 'संदेशों, लिंक, कंपनियों और भुगतान अनुरोधों की जाँच करें।', 'रिपोर्ट के भाग', 'पुष्टि हुई', 'सबूत', 'विवरण देखें'],
+  'zh-CN': ['查看模式', '主题', '简洁', '详细', '核查消息、链接、企业和付款要求。', '报告分区', '已确认', '证据', '查看详情'],
+};
+for (const [locale, labels] of Object.entries(interfaceLabels)) {
+  interfaceFields.forEach((key, index) => { dictionaries[locale][key] = labels[index]; });
+}
+
+export function formatUsage(usage = {}, locale) {
+  const formatCost = new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD', maximumFractionDigits: 6 });
+  const names = { inputTokens: 'tokensIn', outputTokens: 'tokensOut', thinkingTokens: 'thinkingTokens', results: 'evidenceCount', companyMatches: 'companyMatches', costUsd: 'cost', credits: 'credits', remaining: 'remaining' };
+  return Object.entries(usage).flatMap(([key, value]) => {
+    if (value == null) return [];
+    if (!Object.hasOwn(names, key)) return key === 'status' ? [`HTTP ${value}`] : [];
+    return [`${dictionaries[locale][names[key]]} ${key === 'costUsd' ? formatCost.format(value) : value.toLocaleString(locale)}`];
+  });
+}

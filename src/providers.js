@@ -1,16 +1,20 @@
 import { GeminiLimiter, geminiModels, normalizedName, redact, safeWebUrl, sourceGroup } from './safety.js';
+import { contactExcerpt } from './business.js';
+import { lookupCompany } from './fileclerk.js';
+import { readPublicSource } from './solari.js';
 
 class ProviderError extends Error {
   constructor(status) { super('Provider request failed'); this.status = status; }
 }
 
-async function request(url, { signal, timeout = 12_000, headers, body }) {
+async function request(url, { signal, timeout = 12_000, headers, body, method = body ? 'POST' : 'GET' }) {
   const response = await fetch(url, {
-    method: body ? 'POST' : 'GET', redirect: 'error',
+    method, redirect: 'error',
     headers: { accept: 'application/json', ...headers, ...(body ? { 'content-type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.any([signal, AbortSignal.timeout(timeout)]),
   });
   if (!response.ok) throw new ProviderError(response.status);
+  if (response.status === 204) return { data: null, headers: response.headers };
   const reader = response.body.getReader();
   const chunks = [];
   let bytes = 0;
@@ -25,23 +29,49 @@ async function request(url, { signal, timeout = 12_000, headers, body }) {
 }
 
 const string = { type: 'string' };
+export const imageSchema = {
+  type: 'object', properties: {
+    review: string,
+    images: { type: 'array', items: { type: 'object', properties: { visibleText: string }, required: ['visibleText'] } },
+  }, required: ['review', 'images'],
+};
 export const planSchema = {
-  type: 'object', properties: { organization: string, publicClaim: string }, required: ['organization', 'publicClaim'],
+  type: 'object', properties: {
+    organization: string, publicClaim: string, counterparties: { type: 'array', items: string, maxItems: 4 },
+    primaryQuery: string, publisherDomain: string,
+    checks: { type: 'array', maxItems: 8, items: {
+      type: 'object', properties: { passageId: string, claim: string, query: string }, required: ['claim', 'query'],
+    } },
+  }, required: ['organization', 'publicClaim', 'counterparties', 'checks', 'primaryQuery', 'publisherDomain'],
 };
 export const reportSchema = {
   type: 'object', properties: {
     findings: { type: 'array', items: {
       type: 'object', properties: {
-        claim: string, explanation: string,
+        checkId: string, claim: string, explanation: string,
         status: { type: 'string', enum: ['confirmed', 'contradicted', 'unconfirmed', 'omitted'] },
         sourceIds: { type: 'array', items: string }, supportQuote: string,
-      }, required: ['claim', 'explanation', 'status', 'sourceIds', 'supportQuote'],
+        siteAuthority: { type: 'string', enum: ['company', 'authority', 'none'] },
+      }, required: ['checkId', 'claim', 'explanation', 'status', 'sourceIds', 'supportQuote'],
     } },
     commercial: { type: 'array', items: { type: 'object', properties: {
       topic: { type: 'string', enum: ['sales', 'truthMix', 'exaggeration', 'necessity'] },
       answer: { type: 'string', enum: ['yes', 'no', 'unknown'] }, messageQuote: string, sourceIds: { type: 'array', items: string }, supportQuote: string,
     }, required: ['topic', 'answer', 'messageQuote', 'sourceIds', 'supportQuote'] } },
-  }, required: ['findings', 'commercial'],
+    relationships: { type: 'array', maxItems: 6, items: { type: 'object', properties: {
+      name: string,
+      status: { type: 'string', enum: ['published', 'confirmed', 'unconfirmed'] },
+      evidence: { type: 'array', maxItems: 4, items: { type: 'object', properties: {
+        sourceId: string, quote: string, role: { type: 'string', enum: ['publisher', 'counterparty'] },
+      }, required: ['sourceId', 'quote', 'role'] } },
+    }, required: ['name', 'status', 'evidence'] } },
+    contacts: { type: 'array', maxItems: 12, items: { type: 'object', properties: {
+      kind: { type: 'string', enum: ['businessPhone', 'businessEmail', 'businessAddress', 'businessRegistration'] },
+      value: string, label: string, sourceId: string, quote: string,
+    }, required: ['kind', 'value', 'sourceId', 'quote'] } },
+    affiliation: { type: 'object', properties: { name: string, sourceId: string, quote: string },
+      required: ['name', 'sourceId', 'quote'] },
+  }, required: ['findings', 'commercial', 'relationships'],
 };
 export const translationSchema = {
   type: 'object', properties: { findings: { type: 'array', items: {
@@ -56,16 +86,21 @@ export function createProviders(env = process.env) {
   const aktaKey = env.AKTA_API_KEY?.trim();
   const tregKey = env.TREG_API_TOKEN?.trim();
   const solariKey = env.SOLARI_API_KEY?.trim();
+  const solariEnabled = solariKey && env.SOLARI_READ_PUBLIC_PAGES === '1';
+  const keenableHeaders = keenableKey ? { 'x-api-key': keenableKey } : { 'x-keenable-title': 'Oscar Global Shield' };
 
   return {
     configuration: {
       Gemini: geminiKey ? 'configured' : 'unconfigured',
       Keenable: keenableKey ? 'configured' : 'free',
       'akta.pro': aktaKey ? 'configured' : 'unconfigured',
+      FileClerk: 'free',
       Treg: tregKey ? 'configured' : 'unconfigured',
-      Solari: solariKey ? 'connectionOnly' : 'unconfigured',
+      Solari: solariEnabled ? 'configured' : solariKey ? 'connectionOnly' : 'unconfigured',
     },
-    gemini: geminiKey ? async (system, input, schema, signal, record) => {
+    fileclerk: (query, signal) => lookupCompany(query, signal, request),
+    gemini: geminiKey ? async (system, input, schema, signal, record, images = []) => {
+      const parts = [{ text: JSON.stringify(input) }, ...images.map(({ mimeType, data }) => ({ inlineData: { mimeType, data } }))];
       for (const model of geminiModels) {
         await limiter.take(model, signal, () => record('quota', model));
         record('request', model);
@@ -73,7 +108,7 @@ export function createProviders(env = process.env) {
           const { data } = await request(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
             signal, timeout: 28_000, headers: { 'x-goog-api-key': geminiKey }, body: {
               systemInstruction: { parts: [{ text: system }] },
-              contents: [{ role: 'user', parts: [{ text: JSON.stringify(input) }] }],
+              contents: [{ role: 'user', parts }],
               generationConfig: {
                 responseMimeType: 'application/json', responseJsonSchema: schema, maxOutputTokens: 4096,
                 thinkingConfig: { thinkingLevel: 'LOW' },
@@ -97,7 +132,7 @@ export function createProviders(env = process.env) {
     } : null,
     async keenable(query, signal, excludeDomains = []) {
       const { data, headers } = await request(`https://api.keenable.ai/v1/search${keenableKey ? '' : '/public'}`, {
-        signal, headers: keenableKey ? { 'x-api-key': keenableKey } : { 'x-keenable-title': 'Oscar Global Shield' },
+        signal, headers: keenableHeaders,
         body: { query, max_results: 4, snippet_max_length: 900, disable_cards: true,
           ...(excludeDomains.length ? { exclude_domains: excludeDomains } : {}) },
       });
@@ -105,6 +140,14 @@ export function createProviders(env = process.env) {
         results: data.results?.length ?? 0, remaining: asNumber(headers.get('x-ratelimit-remaining')),
         costUsd: keenableKey ? asNumber(data.usage?.cost_usd) : 0,
       } };
+    },
+    async keenableFetch(urls, signal) {
+      const { data, headers } = await request(`https://api.keenable.ai/v1/fetch${keenableKey ? '' : '/public'}`, {
+        signal, headers: keenableHeaders, body: { urls, content: { max_chars: 32_000 } },
+      });
+      const rows = Array.isArray(data.results) ? data.results : [];
+      return { rows, usage: { results: rows.filter(row => typeof row?.content === 'string').length, remaining: asNumber(headers.get('x-ratelimit-remaining')),
+        costUsd: keenableKey ? asNumber(data.usage?.cost?.amount ?? data.usage?.cost_usd) : 0 } };
     },
     akta: aktaKey ? async (query, signal) => {
       const url = new URL('https://api.akta.pro/api/v1/company/search/');
@@ -137,11 +180,7 @@ export function createProviders(env = process.env) {
       const micros = asNumber(headers.get('x-treg-cost-micro'));
       return { rows, usage: { results: rows.length, costUsd: micros === null ? null : micros / 1_000_000 } };
     } : null,
-    solari: solariKey ? async signal => {
-      // Authenticated read-only capability check. No sessions are allocated on the Starter plan.
-      await request('https://api.getsolari.com/sessions', { signal, headers: { authorization: `Bearer ${solariKey}` } });
-      return { usage: {} };
-    } : null,
+    solari: solariEnabled ? (url, signal) => readPublicSource(url, signal, solariKey, request) : null,
   };
 }
 
@@ -149,17 +188,23 @@ function asNumber(value) {
   return value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) ? Number(value) : null;
 }
 
-export function addSources(existing, result, provider) {
+export function addSources(existing, result, provider, contactGroup, limit = contactGroup ? 14 : 10) {
   for (const item of result.rows) {
     const url = safeWebUrl(item?.url);
-    if (!url || existing.length >= 10 || existing.some(source => source.url === url.href)) continue;
+    if (!url || existing.length >= limit || existing.some(source => source.url === url.href)) continue;
     const group = sourceGroup(url);
-    if (existing.filter(source => source.group === group).length >= 3) continue;
+    if (existing.filter(source => source.group === group).length >= (limit > 14 ? 5 : 3)) continue;
     const title = typeof item.title === 'string' ? redact(item.title).slice(0, 180) : url.hostname;
     const excerpt = item.snippet ?? item.description;
+    const text = typeof excerpt === 'string' ? excerpt.replace(/\*{0,2}\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)\*{0,2}/giu,
+      (_, label, link) => {
+        const host = safeWebUrl(link)?.hostname;
+        return host && !label.toLowerCase().includes(host) ? `${label} (${host})` : label;
+      }) : '';
     existing.push({
       id: `S${existing.length + 1}`, title, url: url.href, domain: url.hostname, group,
-      excerpt: typeof excerpt === 'string' ? redact(excerpt).slice(0, 900) : '', provider,
+      excerpt: redact(text).slice(0, 900), provider,
+      ...(group === contactGroup ? { contactExcerpt: contactExcerpt(text) } : {}),
     });
   }
 }

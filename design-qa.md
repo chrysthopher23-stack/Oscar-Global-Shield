@@ -37,4 +37,27 @@ As capturas mostram o navegador nesta conversa. A imagem de referência descreve
 
 Treg e Solari aguardam credenciais para validação. A confirmação independente dos vínculos e a revisão do pacote oficial de testes ficam para uma etapa posterior. O checklist deste arquivo cobre a prévia local em uso.
 
+## Tela inicial com a paleta aprovada
+
+Referências a 1.672 × 941 px na pasta de imagens geradas da conversa. Tema claro em `exec-82bc39b8-cb7f-4be8-9148-dae32855302d.png` e tema escuro em `exec-44955432-f44a-47ec-837c-925fb5cd65ae.png`. As capturas da [prévia atualizada](http://127.0.0.1:8768/) mostram os dois temas após uma investigação real com dados públicos.
+
+- **Tipografia.** O título central ocupa uma linha no desktop e a descrição está dividida em duas linhas. A revisão aumentou o tamanho dos textos do formulário e dos avisos.
+- **Espaçamento.** Soteria e o cartão de resultado começam na mesma altura. Os cinco itens do rodapé formam um grupo centralizado sob as três colunas e se reorganizam em telas estreitas.
+- **Cores.** O ciano mais escuro mantém o contraste sobre fundos claros. O tema escuro usa ciano vivo e ícones dourados no rodapé. A borda dos campos claros foi escurecida após as medições de contraste. O menor contraste entre os pares de texto medidos foi 4,94:1.
+- **Imagem e ícones.** O retrato vertical identifica Soteria e a barra lateral fica com os atalhos de navegação. Os cinco ícones do rodapé acompanham rótulos traduzidos.
+- **Conteúdo e estados.** O painel inicial mostra o que foi confirmado, o que merece atenção e o próximo passo conforme os dados da investigação. O botão Analisar continua centralizado. O formulário mantém um nome acessível.
+
+Nos seis idiomas, a 1.366 × 768 px e 390 × 844 px, as 24 combinações de idioma, largura e tema passaram sem cortes de rótulos ou rolagem horizontal. O console permaneceu sem erros ou avisos. A suíte de 19 testes automatizados passou.
+
+## Seletores segmentados e relatório de largura total
+
+As duas referências aprovadas nesta revisão têm 1.487 × 1.058 px. A captura do modo simplificado escuro e a do detalhado claro foram comparadas lado a lado com os mockups anexados, usando o resultado de uma investigação real no app. Os seletores agrupam as duas opções por controle. No formulário, a legenda de Soteria, os cinco ícones do rodapé e a fonte da confirmação ficam visíveis. No relatório, a recomendação ocupa uma faixa logo após o veredito e as afirmações ganham largura para a evidência e a citação.
+
+- Conferimos os seis idiomas da interface, os dois temas e os dois modos em desktop e em viewport estreito. As 48 combinações renderizaram sem rolagem horizontal e com o segmento ativo correto. A verificação cobre a interface e seus rótulos. As citações mantêm o idioma da fonte.
+- Em uma origem local sem preferência salva, a página abriu no tema claro. Selecionar o escuro e recarregar preservou a escolha.
+- O caso público confirmou o domínio de Casas Bahia. Conferimos o cartão de canais, as 11 fontes, a aba do mapa empresarial, a linha do tempo expandida com o registro técnico e os três formatos de exportação disponíveis.
+- As bordas do botão e do bloco de ações mediram 3 px e 2 px. A sessão de verificação tinha redução de movimento ativada e os dois componentes exibiram o degradê estático nessa condição. O CSS compartilha as cores e a rotação entre os componentes.
+- O contraste medido entre as cores principais do texto e os fundos base e de cartões teve mínimo de 4,99:1 no tema claro e de 9,03:1 no escuro.
+- O relatório se empilhou em 455 px de largura efetiva com as fontes, ações e rótulos legíveis. A revisão final também verificou a marca em desktop e o fundo do relatório claro. O console ficou sem erros. Os 23 testes automatizados passaram.
+
 final result: passed

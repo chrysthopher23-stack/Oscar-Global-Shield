@@ -1,4 +1,6 @@
-import { dictionaries } from './i18n.js';
+import { dictionaries, formatUsage, milestones } from './i18n.js';
+import { attachmentLimit, documentTypes, imageByteLimit, imageTypes, textLimit } from './intake.js';
+import { recommendationKeys, websiteVerdict } from './recommendations.js';
 
 const $ = id => document.getElementById(id);
 const regionCodes = ('AF AL DZ AS AD AO AI AQ AG AR AM AW AU AT AZ BS BH BD BB BY BE BZ BJ BM BT BO BQ BA BW BV BR IO BN BG BF BI CV KH CM CA KY CF TD CL CN CX CC CO KM CG CD CK CR CI HR CU CW CY CZ DK DJ DM DO EC EG SV GQ ER EE SZ ET FK FO FJ FI FR GF PF TF GA GM GE DE GH GI GR GL GD GP GU GT GG GN GW GY HT HM VA HN HK HU IS IN ID IR IQ IE IM IL IT JM JP JE JO KZ KE KI KP KR KW KG LA LV LB LS LR LY LI LT LU MO MG MW MY MV ML MT MH MQ MR MU YT MX FM MD MC MN ME MS MA MZ MM NA NR NP NL NC NZ NI NE NG NU NF MK MP NO OM PK PW PS PA PG PY PE PH PN PL PT PR QA RE RO RU RW BL SH KN LC MF PM VC WS SM ST SA SN RS SC SL SG SX SK SI SB SO ZA GS SS ES LK SD SR SJ SE CH SY TW TJ TZ TH TL TG TK TO TT TN TR TM TC TV UG UA AE GB US UM UY UZ VU VE VN VG VI WF EH YE ZM ZW').split(' ');
@@ -6,10 +8,12 @@ const tabs = ['findings', 'signals', 'relationships'];
 const layout = $('investigate-view');
 const market = $('market');
 const content = $('content');
+const fileInput = $('file');
+const attachFile = $('attach-file');
+const attachments = [];
 const selectedLocale = localStorage.getItem('oscar-locale');
 let locale = Object.hasOwn(dictionaries, selectedLocale) ? selectedLocale : 'pt-BR';
-let theme = localStorage.getItem('oscar-theme') === 'light' ? 'light' : 'dark';
-let kind = 'message';
+let theme = localStorage.getItem('oscar-theme') === 'dark' ? 'dark' : 'light';
 let mode = 'simple';
 let tab = 'findings';
 let view = 'investigate';
@@ -26,12 +30,6 @@ const timeAt = at => new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: 
 const currentFindings = () => current.locale === locale ? current.findings : current.translations[locale] ?? [];
 const caseStatus = run => t(run.status === 'completed' ? (run.coverage || 'completed') : run.status);
 const coverageNotes = { localComplete: 'localNote', needsSubject: 'subjectNote', lookupEmpty: 'emptyLookupNote', lookupComplete: 'sourcesNote' };
-const milestones = {
-  started: 'started', localStarted: 'localStarted', signals: 'contentAnalyzed', domainsObserved: 'domainsObserved',
-  injection: 'injection', searchStarted: 'searchStarted', sources: 'searchStarted', sourcesLocated: 'sourcesLocated',
-  relationshipsMapped: 'relationshipsMapped', crosscheck: 'crosscheck', factsReviewed: 'factsReviewed',
-  reportReady: 'reportReady', lookupEmpty: 'lookupEmpty', needsSubject: 'needsSubject', failed: 'failed', cancelled: 'cancelled',
-};
 
 function element(tag, text, className) {
   const el = document.createElement(tag);
@@ -67,6 +65,7 @@ function localize() {
   for (const el of document.querySelectorAll('[data-label]')) el.setAttribute('aria-label', t(el.dataset.label));
   for (const el of document.querySelectorAll('[data-placeholder]')) el.placeholder = t(el.dataset.placeholder);
   content.placeholder = t('content');
+  attachFile.title = t('fileHint');
   const previousMarket = market.value;
   const names = new Intl.DisplayNames(locale, { type: 'region' });
   const collator = new Intl.Collator(locale);
@@ -80,9 +79,10 @@ function localize() {
 function renderTheme() {
   const light = theme === 'light';
   document.documentElement.dataset.theme = theme;
-  document.querySelector('meta[name="theme-color"]').content = light ? '#f4f6f7' : '#0b1014';
-  $('theme-switch').setAttribute('aria-label', t(light ? 'useDark' : 'useLight'));
-  $('theme-switch').firstElementChild.dataset.icon = light ? 'moon' : 'sun';
+  document.querySelector('meta[name="theme-color"]').content = light ? '#f2f6fa' : '#0b1018';
+  for (const button of document.querySelectorAll('[data-theme-choice]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.themeChoice === theme));
+  }
 }
 
 function showError(key) {
@@ -92,22 +92,24 @@ function showError(key) {
 }
 
 function render() {
-  $('mode-label').textContent = t(mode);
-  $('mode-action').textContent = t(mode === 'simple' ? 'toDetailed' : 'toSimple');
-  $('mode-switch').hidden = view !== 'investigate';
+  $('mode-control').hidden = view !== 'investigate';
+  for (const button of $('mode-control').children) button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
   layout.hidden = view !== 'investigate';
   $('secondary').hidden = view === 'investigate';
   layout.classList.toggle('has-detail', mode === 'detailed' && current !== null);
   $('detail').hidden = mode !== 'detailed' || current === null;
-  $('characters').textContent = `${content.value.length.toLocaleString(locale)} / ${Number(10_000).toLocaleString(locale)}`;
+  $('characters').textContent = `${content.value.length.toLocaleString(locale)} / ${textLimit.toLocaleString(locale)}`;
   const analyzing = submitting || current?.status === 'running';
   const start = $('start');
   start.textContent = t(analyzing ? 'analyzeBusy' : 'analyzeAction');
   start.disabled = analyzing;
   start.setAttribute('aria-busy', String(analyzing));
+  attachFile.disabled = analyzing;
+  renderAttachments(analyzing);
   const external = $('external').checked;
   const services = external && providerStatus ? [`Keenable · ${t(providerStatus.Keenable)}`, `Gemini · ${t(providerStatus.Gemini)}`] : [];
-  $('lookup-state').textContent = services.length ? services.join('  /  ') : t(external ? 'lookupEnabled' : 'localModeNote');
+  $('lookup-state').textContent = attachments.some(item => item.mimeType) ? t('imageConsentInfo') :
+    services.length ? services.join('  /  ') : t(external ? 'lookupEnabled' : 'localModeNote');
   renderResult();
   if (current) renderDetail();
   if (view !== 'investigate') renderPage();
@@ -121,28 +123,59 @@ function renderResult() {
     result.append(element('h3', t('emptyTitle'), 'empty-title'), element('p', t('emptyText'), 'muted'));
     return;
   }
-  const { status, observations, sources } = current;
-  const findings = currentFindings();
-  const banner = status === 'completed' ? (current.coverage === 'localComplete' || current.coverage === 'needsSubject' || current.coverage === 'lookupEmpty' ? current.coverage : (observations.signals.length ? 'pressure' : 'inconclusive')) : status;
-  result.append(element('h3', t(banner), `result-banner ${banner}`));
-  const note = status === 'completed' ? coverageNotes[current.coverage] : null;
-  if (note) result.append(element('p', t(note), 'muted'));
+  const { status, observations } = current;
+  const banner = status === 'completed' ? (websiteVerdict(current) ||
+    (observations.signals.length ? 'pressure' : current.coverage === 'reviewComplete' ? 'completed' : current.coverage)) : status;
+  const badge = element('h3', undefined, `result-banner ${banner}`);
+  if (banner === 'siteConfirmed') badge.append(icon('check-circle'));
+  badge.append(element('span', t(banner)));
+  result.append(badge);
+  if (current.problem) result.append(element('p', t(current.problem), 'muted'));
   if (observations.signals.length) {
     const list = element('div', undefined, 'pills');
     for (const signal of observations.signals) list.append(pill(t(signal.type), 'warn'));
     result.append(list);
-  } else if (status === 'completed') {
-    result.append(element('p', t('noSignals'), 'muted'));
   }
-  if (observations.injected) result.append(element('p', t('injection'), 'muted'));
-  if (findings.length) {
-    result.append(element('p', findings[0].explanation, 'finding-summary'));
-  } else if (!note && status === 'completed' && sources.length) {
-    result.append(element('p', t('sourceLimit'), 'muted'));
+  if (status !== 'completed') return;
+
+  const findings = currentFindings();
+  const confirmed = findings.filter(row => row.status === 'confirmed');
+  const concern = findings.find(row => row.status === 'contradicted') ?? findings.find(row => row.status === 'omitted') ??
+    findings.find(row => row.status === 'unconfirmed');
+  const checkNote = current.findings.length && !findings.length ? 'otherLanguage' : findings.length ? 'resultNoneConfirmed' :
+    current.imageReview && current.coverage === 'needsSubject' ? 'noSources' :
+    coverageNotes[current.coverage] ?? 'noFindings';
+  const attention = observations.injected ? t('injection') : concern ? `${t(concern.status)} · ${concern.claim}` :
+    observations.siteHost ? t('siteScope') : observations.actions.length ? `${t('requestedActions')} · ${observations.actions.map(t).join(' · ')}` :
+    observations.signals.length ? t('pressure') : t('noSignals');
+
+  const summary = element('div', undefined, 'result-summary');
+  if (current.imageReview && current.locale === locale) summary.append(resultRow('evidence', 'file-text', 'imagesRead', current.imageReview));
+  if (confirmed.length) {
+    const list = element('ul', undefined, 'result-confirmations');
+    for (const { claim, citations } of confirmed) {
+      const item = element('li');
+      item.append(element('p', claim));
+      if (citations?.length) item.append(citationsFor(citations, true));
+      list.append(item);
+    }
+    summary.append(resultRow('verified', 'check-circle', 'resultConfirmed', list));
+  } else {
+    summary.append(resultRow('evidence', 'stack', 'findings', t(checkNote)));
   }
-  const guidance = element('div', undefined, 'guidance');
-  guidance.append(element('strong', t('safeActions')), element('p', t('guidance')));
-  result.append(guidance);
+  summary.append(
+    resultRow('attention', 'warning', 'resultAttention', attention),
+    resultRow('next-step', 'shield-check', 'resultNext', t('guidance')),
+  );
+  result.append(summary);
+}
+
+function resultRow(tone, symbol, label, content) {
+  const row = element('section', undefined, `result-row ${tone}`);
+  const body = element('div');
+  body.append(element('h3', t(label)), typeof content === 'string' ? element('p', content) : content);
+  row.append(icon(symbol), body);
+  return row;
 }
 
 function renderDetail() {
@@ -151,10 +184,13 @@ function renderDetail() {
   $('case-title').textContent = t(`${caseKind}Report`);
   $('case-icon').dataset.icon = { message: 'envelope-simple', link: 'link', company: 'buildings', file: 'paperclip' }[caseKind];
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(createdAt);
-  $('case-meta').textContent = [date, t(caseKind), observations.senderDomain].filter(Boolean).join(' · ');
+  const domain = observations.siteHost || observations.senderDomain || (caseKind === 'link' ? observations.domains[0] : '');
+  $('case-domain').hidden = !domain;
+  $('case-domain').textContent = domain || '';
+  $('case-meta').textContent = date;
   $('run-status').textContent = status === 'running' && current.external ? `${t(status)} · ${progress}%` : caseStatus(current);
   $('run-status').dataset.state = status;
-  $('progress').hidden = status !== 'running' && status !== 'completed';
+  $('case-progress').hidden = status !== 'running';
   $('progress').value = progress;
   $('stop').hidden = status !== 'running';
   $('export').hidden = status === 'running';
@@ -180,22 +216,29 @@ function renderDetail() {
   renderContradictions();
 
   const classification = $('classification-body');
-  const verdict = status === 'completed' ? (observations.signals.length ? 'pressure' : 'inconclusive') : status;
-  classification.replaceChildren(element('h3', t(verdict), `result-banner ${verdict}`));
-  if (status === 'completed') classification.append(element('p', caseStatus(current), 'muted'));
+  const verdict = status === 'completed' ? (websiteVerdict(current) || (observations.signals.length ? 'pressure' : 'inconclusive')) : status;
+  const symbols = { siteConfirmed: 'check-circle', contradicted: 'warning', pressure: 'warning', failed: 'warning', cancelled: 'stop' };
+  const outcome = element('p', undefined, `case-verdict ${verdict}`);
+  outcome.append(icon(symbols[verdict] || 'shield-check'), element('span', t(verdict)));
+  classification.hidden = status === 'running';
+  classification.replaceChildren(outcome);
+  $('recommended-actions').replaceChildren(...recommendationKeys(current).map(key => element('li', t(key))));
+  renderBusinessContacts();
 }
 
 function renderProgress(events, status) {
-  const timeline = $('timeline');
-  timeline.replaceChildren();
-  for (const { at, event, provider } of events) {
-    if (provider || !Object.hasOwn(milestones, event)) continue;
+  const steps = events.filter(({ event, provider }) => !provider && Object.hasOwn(milestones, event));
+  const timelineEntry = ({ at, event }) => {
     const item = element('li');
     const time = element('time', timeAt(at));
     time.dateTime = at;
     item.append(time, element('span', t(milestones[event])));
-    timeline.append(item);
-  }
+    return item;
+  };
+  const mainResult = steps.findLast(step => step.event === 'factsReviewed') || steps.at(-1);
+  const preview = steps.length > 3 && status !== 'running' ? [...steps.slice(0, 2), mainResult] : steps.slice(-3);
+  $('timeline').replaceChildren(...steps.map(timelineEntry));
+  $('timeline-preview').replaceChildren(...preview.map(timelineEntry));
 
   const stages = $('stages');
   const seen = new Set(events.filter(event => !event.provider).map(event => event.event));
@@ -207,12 +250,16 @@ function renderProgress(events, status) {
     ['reportStage', true, seen.has('reportReady') || status === 'completed'],
   ];
   stages.replaceChildren();
+  $('stage-heading').textContent = t(current.checklist?.length ? 'checklist' : 'monitor');
   const active = phases.findIndex(([, applies, done]) => applies && !done);
-  for (const [index, [label, applies, done, attempted]] of phases.entries()) {
-    const state = done ? 'stageDone' : applies && status === 'running' ? (index === active ? 'stageActive' : 'stagePending') : attempted ? 'stagePartial' : 'stageSkipped';
+  const display = current.checklist?.length ? current.checklist : phases.map(([label, applies, done, attempted], index) => ({
+    label, state: done ? 'stageDone' : applies && status === 'running' ? (index === active ? 'stageActive' : 'stagePending') : attempted ? 'stagePartial' : 'stageSkipped',
+  }));
+  for (const {label, state, count} of display) {
     const item = element('li', undefined, 'stage');
     item.dataset.state = state;
-    item.append(element('span', t(label)), element('small', t(state)));
+    const statusLabel = t(current.checklist?.length && state === 'stagePartial' ? 'checklistPartial' : state);
+    item.append(element('span', t(label)), element('small', count ? `${statusLabel} · ${count}` : statusLabel));
     stages.append(item);
   }
 
@@ -220,15 +267,8 @@ function renderProgress(events, status) {
   const calls = events.filter(event => event.provider);
   $('technical-details').hidden = calls.length === 0;
   technical.replaceChildren();
-  const formatCost = new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD', maximumFractionDigits: 6 });
-  const names = { inputTokens: 'tokensIn', outputTokens: 'tokensOut', thinkingTokens: 'thinkingTokens', results: 'evidenceCount', companyMatches: 'companyMatches', costUsd: 'cost', credits: 'credits', remaining: 'remaining' };
   for (const event of calls) {
-    const usage = Object.entries(event.usage ?? {}).flatMap(([key, value]) => {
-      if (value == null) return [];
-      if (!Object.hasOwn(names, key)) return key === 'status' ? [`HTTP ${value}`] : [];
-      return [`${t(names[key])} ${key === 'costUsd' ? formatCost.format(value) : value.toLocaleString(locale)}`];
-    });
-    listEntry(technical, `${timeAt(event.at)} · ${t(event.event)}`, [event.provider, ...usage].join(' · '));
+    listEntry(technical, `${timeAt(event.at)} · ${t(event.event)}`, [event.provider, ...formatUsage(event.usage, locale)].join(' · '));
   }
 }
 
@@ -238,6 +278,33 @@ function sourceLink(source, label = source.title || source.domain) {
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
   return link;
+}
+
+function renderBusinessContacts() {
+  const panel = $('company-contacts');
+  panel.hidden = current.status !== 'completed';
+  const body = $('contact-details');
+  body.replaceChildren();
+  if (panel.hidden) return;
+  const contacts = current.businessContacts ?? [];
+  if (!contacts.length) {
+    const checked = current.contactCheck ?? (current.observations.siteHost && current.coverage === 'reviewComplete');
+    body.append(element('p', t(checked ? 'noBusinessContacts' : 'businessContactsNotChecked'), 'muted'));
+    return;
+  }
+  const list = element('dl', undefined, 'contact-list');
+  for (const { kind, value, sourceId, label } of contacts) {
+    const details = element('dd');
+    details.append(['businessWebsite', 'businessPublishedWebsite'].includes(kind) ? sourceLink({ url: `https://${value}/` }, value) : element('span', value));
+    const source = current.sources.find(item => item.id === sourceId);
+    if (source) details.append(sourceLink(source, source.domain));
+    list.append(element('dt', label ? `${t(kind)} · ${label}` : t(kind)), details);
+  }
+  body.append(list);
+  if (current.contactCheck) {
+    const missing = ['businessPhone', 'businessEmail', 'businessAddress', 'businessRegistration'].filter(kind => !contacts.some(row => row.kind === kind));
+    if (missing.length) body.append(element('p', `${t('unlocatedChannels')} · ${missing.map(t).join(', ')}`, 'muted'));
+  }
 }
 
 function citationsFor(ids, compact = false) {
@@ -270,6 +337,7 @@ function renderReport() {
     button.textContent = t(button.dataset.reportTab);
     button.setAttribute('aria-pressed', String(button.dataset.reportTab === tab));
   }
+  $('relations-section').hidden = tab !== 'relationships';
   body.replaceChildren();
   if (tab === 'signals') {
     const list = element('ul', undefined, 'report-list');
@@ -285,13 +353,23 @@ function renderReport() {
     return;
   }
   if (tab === 'relationships') {
-    const { domains, senderDomain } = current.observations;
+    const { domains, senderDomain, siteHost } = current.observations;
     const { table, rows } = reportTable(['entity', 'verification', 'evidenceColumn']);
     for (const domain of new Set([senderDomain, ...domains].filter(Boolean))) {
       const row = rows.insertRow();
       row.insertCell().textContent = domain;
-      row.insertCell().append(pill(t('unconfirmed')));
-      row.insertCell().textContent = t(domain === senderDomain ? 'senderObserved' : 'observed');
+      const finding = domain === siteHost && websiteVerdict(current) ? current.findings[0] : null;
+      const status = finding?.status ?? 'unconfirmed';
+      row.insertCell().append(pill(t(status), status));
+      const evidence = row.insertCell();
+      evidence.textContent = t(domain === senderDomain ? 'senderObserved' : 'observed');
+      if (finding) evidence.append(citationsFor(finding.citations, true));
+    }
+    for (const { name, number, status, sourceId } of current.registryRecords ?? []) {
+      const row = rows.insertRow();
+      row.insertCell().append(element('strong', name), element('p', [number, status].filter(Boolean).join(' · '), 'muted'));
+      row.insertCell().textContent = t('companyRegistry');
+      row.insertCell().append(citationsFor([sourceId]));
     }
     for (const relation of current.relationships ?? current.companies.map(company => ({ ...company, status: 'unconfirmed', citations: [], candidate: true }))) {
       const row = rows.insertRow();
@@ -305,6 +383,11 @@ function renderReport() {
     return;
   }
   const findings = currentFindings();
+  if (current.imageReview && current.locale === locale) {
+    const imageReading = element('details');
+    imageReading.append(element('summary', t('imagesRead')), element('p', current.imageReview));
+    body.append(imageReading);
+  }
   if (current.findings.length && !findings.length) {
     const id = current.id;
     const requested = locale;
@@ -324,17 +407,21 @@ function renderReport() {
     };
     body.append(element('p', t(attempt === 'failed' ? 'translateFail' : 'otherLanguage'), 'muted translation-hint'), button);
   } else {
-    const { table, rows } = reportTable(['claim', 'verification', 'evidenceColumn']);
     const extracted = current.status === 'completed' && current.coverage !== 'reviewComplete' ? current.observations.claimExcerpts ?? [] : [];
     const entries = findings.length ? findings : extracted.map(claim => ({ claim, status: 'unconfirmed', explanation: t('claimPending'), citations: [] }));
+    const list = element('ul', undefined, 'findings-list');
     for (const finding of entries) {
-      const row = rows.insertRow();
-      row.insertCell().textContent = finding.claim;
-      row.insertCell().append(pill(t(finding.status), finding.status));
-      row.insertCell().append(element('p', finding.explanation), citationsFor(finding.citations));
+      const row = element('li', undefined, `fact-entry ${finding.status}`);
+      const heading = element('div', undefined, 'fact-heading');
+      heading.append(icon(finding.status === 'confirmed' ? 'check-circle' : 'warning'), element('h3', finding.claim),
+        pill(t(finding.status === 'confirmed' ? 'factConfirmed' : finding.status), finding.status));
+      const evidence = element('div', undefined, 'fact-evidence');
+      evidence.append(element('strong', t('factEvidence')), element('p', finding.explanation || t('insufficientQuote')), citationsFor(finding.citations));
+      row.append(heading, evidence);
+      list.append(row);
     }
-    if (!rows.rows.length) emptyReportRow(rows, current.status === 'running' ? 'running' : coverageNotes[current.coverage] || 'noFindings');
-    body.append(table);
+    if (entries.length) body.append(list);
+    else body.append(element('p', t(current.status === 'running' ? 'running' : coverageNotes[current.coverage] || 'noFindings'), 'muted'));
   }
 
   const commercial = element('details', undefined, 'commercial');
@@ -377,8 +464,12 @@ function renderRelationships() {
   label.append(icon(currentKind === 'message' ? 'envelope-simple' : 'shield-check'), element('strong', t(currentKind === 'message' ? 'communication' : `${currentKind}Report`)));
   if (sender) label.append(element('span', sender, 'muted'));
   map.replaceChildren(label);
+  const disclosure = current.publisherDisclosure;
+  if (disclosure) {
+    map.append(element('p', t('publisherAffiliation')), element('blockquote', disclosure.quote, 'message-quote'), citationsFor([disclosure.sourceId]));
+  }
   if (!relationships.length) {
-    map.append(element('p', t('noRelations'), 'muted map-empty'));
+    if (!disclosure) map.append(element('p', t('noRelations'), 'muted map-empty'));
     return;
   }
 
@@ -389,18 +480,19 @@ function renderRelationships() {
     const node = element('div', undefined, 'map-node');
     node.append(icon('buildings'), element('strong', relation.name), element('span', t(relation.candidate ? 'candidate' : 'namedInMessage'), 'muted'));
     if (relation.domain) node.append(element('span', relation.domain, 'muted'));
-    node.append(pill(t(relation.status), relation.status));
-    if (relation.citations.length) node.append(element('span', t('sourceIndication'), 'muted'), citationsFor(relation.citations.slice(0, 1), true));
+    node.append(pill(t(relation.status === 'confirmed' ? 'confirmedRelation' : relation.status), relation.status));
+    if (relation.citations.length) node.append(citationsFor(relation.citations, true));
     branch.append(node);
     branches.append(branch);
   }
   const legend = element('ul', undefined, 'map-legend');
-  for (const status of ['confirmed', 'probable', 'unconfirmed']) {
+  for (const status of ['confirmed', 'published', 'unconfirmed']) {
     const item = element('li', t(status === 'confirmed' ? 'confirmedRelation' : status));
     item.dataset.status = status;
     legend.append(item);
   }
   map.append(branches, legend);
+  if (relationships.some(relation => relation.citations.length)) map.append(element('p', t('publishedMeaning'), 'map-note muted'));
 }
 
 function renderContradictions() {
@@ -467,12 +559,6 @@ async function navigate(next) {
   }
 }
 
-function chooseKind(next) {
-  kind = next;
-  $('file-field').hidden = kind !== 'file';
-  for (const button of document.querySelectorAll('[data-kind]')) button.setAttribute('aria-pressed', String(button.dataset.kind === kind));
-}
-
 async function openCase(id) {
   try {
     current = await api(`/api/cases/${id}`);
@@ -506,13 +592,14 @@ const sessionReady = api('/api/status').then(status => { providerStatus = status
 for (const button of document.querySelectorAll('[data-view]')) {
   button.onclick = async () => { await sessionReady; await navigate(button.dataset.view); };
 }
-for (const button of document.querySelectorAll('[data-kind]')) button.onclick = () => chooseKind(button.dataset.kind);
-$('mode-switch').onclick = () => { mode = mode === 'simple' ? 'detailed' : 'simple'; render(); };
-$('theme-switch').onclick = () => {
-  theme = theme === 'dark' ? 'light' : 'dark';
-  localStorage.setItem('oscar-theme', theme);
-  renderTheme();
-};
+for (const button of $('mode-control').children) button.onclick = () => { mode = button.dataset.mode; render(); };
+for (const button of document.querySelectorAll('[data-theme-choice]')) {
+  button.onclick = () => {
+    theme = button.dataset.themeChoice;
+    localStorage.setItem('oscar-theme', theme);
+    renderTheme();
+  };
+}
 $('report-button').onclick = () => { mode = 'detailed'; render(); };
 $('language').onchange = event => { locale = event.target.value; localStorage.setItem('oscar-locale', locale); localize(); };
 function contentChanged() {
@@ -521,30 +608,102 @@ function contentChanged() {
   showError('');
   render();
 }
+
+function renderAttachments(disabled) {
+  const list = $('attachments');
+  list.hidden = attachments.length === 0;
+  list.replaceChildren(...attachments.map(({ file, preview }, index) => {
+    const item = element('li', undefined, 'attachment');
+    const thumbnail = preview ? element('img') : icon('file-text');
+    if (preview) { thumbnail.src = preview; thumbnail.alt = ''; }
+    const name = element('span', file.name);
+    name.title = file.name;
+    const remove = element('button', undefined, 'attach-file');
+    remove.type = 'button';
+    remove.disabled = disabled;
+    remove.setAttribute('aria-label', `${t('removeAttachment')} ${file.name}`);
+    remove.append(icon('x'));
+    remove.onclick = () => {
+      if (preview) URL.revokeObjectURL(preview);
+      attachments.splice(index, 1);
+      contentChanged();
+      attachFile.focus();
+    };
+    item.append(thumbnail, name, remove);
+    return item;
+  }));
+}
+
+function addAttachments(files) {
+  if (!files.length || attachFile.disabled) return;
+  if (files.length + attachments.length > attachmentLimit) return showError('attachmentLimit');
+  const incoming = files.map(file => {
+    const extension = file.name.split('.').at(-1).toLowerCase();
+    const mimeType = Object.values(imageTypes).includes(file.type) ? file.type :
+      Object.hasOwn(imageTypes, extension) ? imageTypes[extension] : '';
+    const documentType = Object.hasOwn(documentTypes, extension) ? extension : '';
+    const supported = mimeType || documentType ? file.size <= imageByteLimit : /\.(txt|eml|md|csv|json)$/i.test(file.name) && file.size <= 45_000;
+    return { file, mimeType, documentType, supported: Boolean(file.size && supported) };
+  });
+  if (incoming.some(item => !item.supported)) return showError('attachmentError');
+  for (const { file, mimeType, documentType } of incoming) {
+    attachments.push({ file, mimeType, documentType, preview: mimeType ? URL.createObjectURL(file) : '' });
+  }
+  contentChanged();
+}
+
+function attachmentData(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(',')[1]);
+    reader.onerror = () => reject(new Error('attachmentError'));
+    reader.readAsDataURL(file);
+  });
+}
+
 content.oninput = contentChanged;
-$('external').onchange = render;
-$('file').onchange = async event => {
-  const file = event.target.files[0];
-  if (!file) return;
-  try {
-    if (file.size > 45_000 || !/\.(txt|eml|md|csv|json)$/i.test(file.name)) throw new Error('file');
-    const text = await file.text();
-    if (text.length > 10_000 || text.includes('\0')) throw new Error('file');
-    content.value = text;
+content.onpaste = event => {
+  const clipboard = event.clipboardData;
+  if (!clipboard) return;
+  const files = clipboard.files.length ? [...clipboard.files] :
+    [...clipboard.items].filter(item => item.kind === 'file').map(item => item.getAsFile()).filter(Boolean);
+  if (!files.length || attachFile.disabled) return;
+  event.preventDefault();
+  const text = clipboard.getData('text/plain');
+  if (text) {
+    const remaining = textLimit - (content.value.length - content.selectionEnd + content.selectionStart);
+    content.setRangeText(text.slice(0, remaining), content.selectionStart, content.selectionEnd, 'end');
     contentChanged();
-  } catch { showError('fileError'); }
+  }
+  addAttachments(files);
+};
+$('external').onchange = () => { if (errorKey === 'imageConsent') showError(''); render(); };
+attachFile.onclick = () => fileInput.click();
+fileInput.onchange = () => {
+  const files = [...fileInput.files];
+  fileInput.value = '';
+  addAttachments(files);
 };
 $('intake').onsubmit = async event => {
   event.preventDefault();
   if (submitting || current?.status === 'running') return;
+  const payload = { content: content.value, kind: 'message', subject: $('subject').value,
+    locale, market: market.value, external: $('external').checked };
+  if (!payload.content.trim() && !attachments.length) { showError('invalid'); content.focus(); return; }
+  if (attachments.some(item => item.mimeType) && !payload.external) { showError('imageConsent'); $('external').focus(); return; }
   submitting = true;
   showError('');
   render();
   try {
+    payload.documents = await Promise.all(attachments.filter(item => !item.mimeType && !item.documentType).map(item => item.file.text()));
+    if (payload.documents.some(text => !text.trim() || text.includes('\0')) ||
+        [payload.content, ...payload.documents].filter(Boolean).join('\n\n').length > textLimit) throw new Error('fileError');
+    payload.images = await Promise.all(attachments.filter(item => item.mimeType).map(async ({ file, mimeType }) =>
+      ({ mimeType, data: await attachmentData(file) })));
+    payload.files = await Promise.all(attachments.filter(item => item.documentType && !item.mimeType).map(async ({ file, documentType }) =>
+      ({ type: documentType, data: await attachmentData(file) })));
     await sessionReady;
-    current = await api('/api/cases', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
-      content: content.value, kind, subject: $('subject').value, locale, market: market.value, external: $('external').checked,
-    }) });
+    current = await api('/api/cases', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
     tab = 'findings';
     schedulePoll();
   } catch (error) { showError(error.message); }
@@ -555,15 +714,30 @@ $('stop').onclick = async () => {
   try { current = await api(`/api/cases/${current.id}`, { method: 'DELETE' }); render(); schedulePoll(); }
   catch { showError('server'); }
 };
-$('export').onclick = () => {
-  const audit = { format: 'oscar-global-shield-audit-v1', id: current.id, createdAt: current.createdAt, status: current.status, coverage: current.coverage, events: current.events,
-    sources: current.sources.map(({ id, domain, provider }) => ({ id, domain, provider })) };
-  const url = URL.createObjectURL(new Blob([JSON.stringify(audit, null, 2)], { type: 'application/json' }));
-  const link = element('a');
-  link.href = url;
-  link.download = `soteria-${current.id}.json`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
-};
+for (const button of $('export').querySelectorAll('button[data-format]')) {
+  button.onclick = async () => {
+    if (!current || current.status === 'running') return;
+    const { id } = current;
+    const { format } = button.dataset;
+    $('export-status').textContent = '';
+    button.disabled = true;
+    button.setAttribute('aria-busy', 'true');
+    try {
+      const response = await fetch(`/api/cases/${id}/export/${format}?locale=${locale}`);
+      if (!response.ok) throw new Error('Export failed');
+      const url = URL.createObjectURL(await response.blob());
+      const link = element('a');
+      link.href = url;
+      link.download = `soteria-${id}.${format}`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    } catch {
+      if (current?.id === id) $('export-status').textContent = t('server');
+    } finally {
+      button.disabled = false;
+      button.removeAttribute('aria-busy');
+    }
+  };
+}
 
 localize();

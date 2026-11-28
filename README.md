@@ -27,21 +27,21 @@ Em um caso fictício, uma pessoa recebe um e-mail em nome de uma loja internacio
 
 ## Como a investigação funciona
 
-1. Forneça uma mensagem, um e-mail, um link, um arquivo de texto ou um nome empresarial. Selecione o país ou a região quando tiver essa informação.
+1. Forneça uma mensagem, um e-mail, um link, um nome empresarial ou uma pergunta de verificação. Você pode combinar a pergunta com até quatro anexos, incluindo imagens, arquivos de texto, PDF com texto selecionável ou Word (`.docx`). Selecione o país ou a região quando tiver essa informação.
 2. A Soteria identifica sinais de pressão e domínios no material. Com consulta externa autorizada, pesquisa fontes usando um nome público ou domínio. Quando Gemini está configurado, também gera a verificação factual com referências às evidências encontradas.
 3. O **modo simplificado** resume o resultado e o próximo passo seguro. O **modo detalhado** reúne monitoramento, linha do tempo, verificação factual, sinais de engenharia social, identificação empresarial, mapa de relações, fontes e recomendações. O mapa indica quando um nome só aparece na mensagem e quando há indício em uma fonte pública.
 
 O projeto tem alcance mundial e foi pensado para pessoas idosas, pequenos empreendedores e usuários com pouca experiência em segurança digital. Escolha entre inglês, português do Brasil, hindi, chinês simplificado, espanhol e alemão. As citações do conteúdo analisado e das fontes preservam o idioma original.
 
-O tema inicial é escuro. Use o botão de sol e lua na barra superior para alternar entre os temas. O navegador guarda a preferência.
+O tema inicial é claro. Use o seletor de sol e lua na barra superior para alternar entre os temas. O navegador guarda a preferência.
 
 ## Segurança e rastreabilidade
 
-O servidor restringe as consultas a integrações de leitura, acompanha o andamento e permite interromper a investigação. A linha do tempo mostra os horários das etapas. O registro técnico detalha consultas, respostas e o consumo informado pelos provedores. O relatório permite baixar a auditoria. Veja a [arquitetura da Soteria](AGENT.md) e os [controles e limites](SAFETY.md).
+O servidor restringe as consultas a integrações de leitura, acompanha o andamento e permite interromper a investigação. O checklist mostra quais etapas foram concluídas e onde faltaram evidências. A linha do tempo mostra os horários das etapas e o registro técnico inclui o consumo informado pelos provedores. Em **Baixar auditoria**, o relatório está disponível em PDF, Word (`.docx`) e Markdown (`.md`). O histórico conserva os relatórios por 30 dias por padrão e pode ser reaberto no mesmo navegador após reiniciar o servidor. Veja a [arquitetura da Soteria](AGENT.md) e os [controles e limites](SAFETY.md).
 
 ## Estado do projeto e execução
 
-**Primeira versão local em desenvolvimento.** É preciso ter Node.js 22.9 ou posterior e npm.
+**Primeira versão em desenvolvimento.** É preciso ter Node.js 22.13 ou posterior e npm.
 
 ```sh
 npm ci
@@ -52,9 +52,13 @@ Abra [a aplicação local](http://localhost:8765), forneça o material e pressio
 
 Para usar Gemini, copie `.env.example` para `.env` e preencha `GEMINI_API_KEY` com a chave do projeto autorizado. O mesmo arquivo documenta as variáveis opcionais dos parceiros. Reinicie o servidor depois de mudar a configuração. Execute `npm test` para validar o fluxo e os controles.
 
+O download em PDF usa o Chromium do Puppeteer. Se o ambiente pulou a instalação do navegador durante `npm ci`, rode `npx puppeteer browsers install chrome` uma vez no servidor.
+
+Para configurar o servidor com HTTPS e armazenamento persistente, consulte o [guia de implantação](docs/implantacao.md).
+
 ## English summary
 
-Oscar Global Shield is a digital protection project by Oscar Hive. Soteria identifies social engineering cues, retrieves public sources, and offers a plain-language summary and a detailed audit view. Gemini can add evidence-linked fact checks when configured. Run `npm ci` and `npm start` with Node.js 22.9 or later. Open [the local application](http://localhost:8765), load the example, and enable external lookup to run a live public search.
+Oscar Global Shield is a digital protection project by Oscar Hive. Soteria identifies social engineering cues, retrieves public sources, and offers a plain-language summary and a detailed audit view. Gemini can add evidence-linked fact checks when configured. Run `npm ci` and `npm start` with Node.js 22.13 or later. Open [the local application](http://localhost:8765), enter a message or a public organization name, and enable external lookup to run a live search.
 
 ## Licença
 
