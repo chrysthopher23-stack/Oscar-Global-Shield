@@ -26,6 +26,7 @@ As capturas mostram o navegador nesta conversa. A imagem de referência descreve
 - A terceira consulta real retornava HTTP 400 com o prefixo de ponto no domínio excluído. Um teste isolado confirmou que o valor `ups.com` era aceito. Após o ajuste, as três consultas terminaram e retornaram sete fontes de cinco domínios no caso de teste em inglês. O teste automatizado cobre a regressão.
 - O navegador confirmou a troca entre os seis idiomas, preservação do tema claro após recarregar, retorno ao escuro e troca entre sol e lua sem texto na interface. A investigação ao vivo mostrou os quatro gatilhos, as quatro perguntas de transparência e fontes. A checagem final do console não registrou erros ou avisos.
 - A API local confirmou isolamento entre sessões, recusa de origem diferente e estado de cancelamento preservado. Os dez testes automatizados cobrem ainda fontes inventadas, falhas de provedor, limites de chamadas, tradução e isolamento de instruções embutidas.
+- A revisão seguinte distinguiu o fim da análise local do fim da busca e da verificação factual. No navegador, a análise local marcou zero fontes e omitiu a etapa factual. Trocar o texto carregado limpou o assunto do exemplo, retirou a autorização anterior e retirou o resultado anterior do formulário. A busca com um texto de teste e domínio público registrou três chamadas ao Keenable e apresentou sete fontes. A suíte passou a ter onze testes.
 
 ## Pendências da versão
 

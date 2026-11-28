@@ -18,11 +18,15 @@ let polling = null;
 let submitting = false;
 let pageData = null;
 let errorKey = '';
+let exampleSubject = false;
+let providerStatus = null;
 const translatingCases = new Map();
 
 const t = key => dictionaries[locale][key] || dictionaries[locale].server;
 const timeAt = at => new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(new Date(at));
 const currentFindings = () => current.locale === locale ? current.findings : current.translations[locale] ?? [];
+const caseStatus = run => t(run.status === 'completed' ? (run.coverage || 'completed') : run.status);
+const coverageNotes = { localComplete: 'localNote', needsSubject: 'subjectNote', lookupEmpty: 'emptyLookupNote', lookupComplete: 'sourcesNote' };
 
 function element(tag, text, className) {
   const el = document.createElement(tag);
@@ -85,6 +89,10 @@ function render() {
   $('detail').hidden = mode !== 'detailed' || current === null;
   $('characters').textContent = `${content.value.length.toLocaleString(locale)} / ${Number(10_000).toLocaleString(locale)}`;
   $('start').disabled = submitting || current?.status === 'running';
+  const external = $('external').checked;
+  $('start-label').textContent = t(external ? 'startLookup' : 'startLocal');
+  const services = external && providerStatus ? [`Keenable · ${t(providerStatus.Keenable)}`, `Gemini · ${t(providerStatus.Gemini)}`] : [];
+  $('lookup-state').textContent = services.length ? services.join('  /  ') : t(external ? 'lookupEnabled' : 'localModeNote');
   renderResult();
   if (current) renderDetail();
   if (view !== 'investigate') renderPage();
@@ -100,8 +108,10 @@ function renderResult() {
   }
   const { status, observations, sources } = current;
   const findings = currentFindings();
-  const banner = status === 'completed' ? (observations.signals.length ? 'pressure' : 'inconclusive') : status;
+  const banner = status === 'completed' ? (current.coverage === 'localComplete' || current.coverage === 'needsSubject' || current.coverage === 'lookupEmpty' ? current.coverage : (observations.signals.length ? 'pressure' : 'inconclusive')) : status;
   result.append(element('h3', t(banner), `result-banner ${banner}`));
+  const note = status === 'completed' ? coverageNotes[current.coverage] : null;
+  if (note) result.append(element('p', t(note), 'muted'));
   if (observations.signals.length) {
     const list = element('div', undefined, 'pills');
     for (const signal of observations.signals) list.append(pill(t(signal.type), 'warn'));
@@ -112,7 +122,7 @@ function renderResult() {
   if (observations.injected) result.append(element('p', t('injection'), 'muted'));
   if (findings.length) {
     result.append(element('p', findings[0].explanation, 'finding-summary'));
-  } else if (status === 'completed' && sources.length) {
+  } else if (!note && status === 'completed' && sources.length) {
     result.append(element('p', t('sourceLimit'), 'muted'));
   }
   const guidance = element('div', undefined, 'guidance');
@@ -123,7 +133,8 @@ function renderResult() {
 function renderDetail() {
   const { status, progress, events, sources, kind: caseKind, createdAt } = current;
   $('case-title').textContent = `${t(caseKind)} · ${new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(createdAt)}`;
-  $('run-status').textContent = `${t(status)} · ${progress}%`;
+  $('run-status').textContent = status === 'running' && current.external ? `${t(status)} · ${progress}%` : caseStatus(current);
+  $('progress').hidden = status !== 'running' || !current.external;
   $('progress').value = progress;
   $('stop').hidden = status !== 'running';
   $('export').hidden = status === 'running';
@@ -143,7 +154,7 @@ function renderDetail() {
 
   const sourceList = $('sources');
   sourceList.replaceChildren();
-  if (!sources.length) sourceList.append(element('li', t('noSources'), 'muted'));
+  if (!sources.length) sourceList.append(element('li', t(current.coverage === 'localComplete' ? 'localNote' : 'noSources'), 'muted'));
   for (const source of sources) {
     const entry = element('li');
     const link = element('a', `${source.id} · ${source.domain}`);
@@ -211,7 +222,7 @@ function renderReport() {
   commercial.append(answers);
   body.append(commercial);
   if (!current.findings.length) {
-    body.append(element('p', t('noFindings'), 'muted'));
+    body.append(element('p', t(coverageNotes[current.coverage] || 'noFindings'), 'muted'));
     return;
   }
   const findings = currentFindings();
@@ -261,7 +272,7 @@ function renderPage() {
   } else {
     if (!pageData.length) list.append(element('li', t('noCases'), 'muted'));
     for (const record of pageData) {
-      const entry = listEntry(list, `${t(record.kind)} · ${t(record.status)}`, timeAt(record.createdAt));
+      const entry = listEntry(list, `${t(record.kind)} · ${caseStatus(record)}`, timeAt(record.createdAt));
       const button = element('button', t('openCase'), 'outline cyan');
       button.type = 'button';
       button.onclick = () => void openCase(record.id);
@@ -327,7 +338,7 @@ function schedulePoll() {
 }
 
 // Initialize the session before UI requests that may run in parallel.
-const sessionReady = api('/api/status').catch(() => null);
+const sessionReady = api('/api/status').then(status => { providerStatus = status; render(); }).catch(() => null);
 for (const button of document.querySelectorAll('[data-view]')) {
   button.onclick = async () => { await sessionReady; await navigate(button.dataset.view); };
 }
@@ -340,14 +351,23 @@ $('theme-switch').onclick = () => {
 };
 $('report-button').onclick = () => { mode = 'detailed'; render(); };
 $('language').onchange = event => { locale = event.target.value; localStorage.setItem('oscar-locale', locale); localize(); };
-content.oninput = () => { $('characters').textContent = `${content.value.length.toLocaleString(locale)} / ${Number(10_000).toLocaleString(locale)}`; showError(''); };
+function contentChanged() {
+  if (exampleSubject) $('subject').value = '';
+  exampleSubject = false;
+  $('external').checked = false;
+  if (current?.status === 'completed' || current?.status === 'failed' || current?.status === 'cancelled') current = null;
+  showError('');
+  render();
+}
+content.oninput = contentChanged;
+$('subject').oninput = () => { exampleSubject = false; };
+$('external').onchange = render;
 $('example').onclick = () => {
   chooseKind('message');
   content.value = examples[locale];
+  contentChanged();
   $('subject').value = 'UPS';
-  $('external').checked = false;
-  showError('');
-  render();
+  exampleSubject = true;
 };
 $('file').onchange = async event => {
   const file = event.target.files[0];
@@ -357,8 +377,7 @@ $('file').onchange = async event => {
     const text = await file.text();
     if (text.length > 10_000 || text.includes('\0')) throw new Error('file');
     content.value = text;
-    showError('');
-    render();
+    contentChanged();
   } catch { showError('fileError'); }
 };
 $('intake').onsubmit = async event => {
@@ -383,7 +402,7 @@ $('stop').onclick = async () => {
   catch { showError('server'); }
 };
 $('export').onclick = () => {
-  const audit = { format: 'oscar-global-shield-audit-v1', id: current.id, createdAt: current.createdAt, status: current.status, events: current.events,
+  const audit = { format: 'oscar-global-shield-audit-v1', id: current.id, createdAt: current.createdAt, status: current.status, coverage: current.coverage, events: current.events,
     sources: current.sources.map(({ id, domain, provider }) => ({ id, domain, provider })) };
   const url = URL.createObjectURL(new Blob([JSON.stringify(audit, null, 2)], { type: 'application/json' }));
   const link = element('a');

@@ -6,10 +6,10 @@ Soteria investiga comunicações potencialmente enganosas. O fluxo separa sinais
 
 1. O servidor valida o conteúdo, o tipo, a preferência de idioma, a região e a autorização de consulta.
 2. A análise local extrai domínios, gatilhos e ações solicitadas. A versão atual reconhece padrões nos seis idiomas da interface.
-3. Com Gemini e autorização, o motor pode extrair uma entidade pública e um assunto curto. Com um nome público ou domínio, o Keenable pesquisa a identidade, a alegação e outras origens. A última consulta evita os domínios da primeira. As fontes são deduplicadas pela URL canônica e limitadas por domínio. Origens editoriais compartilhadas ainda exigem revisão.
+3. Com Gemini e autorização, o motor pode extrair uma entidade pública e um assunto curto. Na ausência de um nome público, o domínio do remetente observado em um cabeçalho tem prioridade sobre links incorporados. O Keenable pesquisa a identidade, a alegação e outras origens. A última consulta evita os domínios da primeira. As fontes são deduplicadas pela URL canônica e limitadas por domínio. Origens editoriais compartilhadas ainda exigem revisão.
 4. Quando configurado, akta.pro retorna possíveis empresas correspondentes. Uma candidata fica explicitamente separada da identidade do remetente. Treg é uma rota complementar de pesquisa quando o Keenable falha ou não retorna fontes.
 5. Quando há Gemini e fontes, o modelo propõe verificações e responde às quatro perguntas de transparência comercial. O servidor valida os IDs citados e exige um trecho presente nas fontes para sustentar uma resposta. A relevância semântica continua dependendo da qualidade da análise e da revisão humana.
-6. O navegador apresenta a mesma investigação em dois modos e permite baixar os eventos para auditoria.
+6. O navegador apresenta a mesma investigação em dois modos e permite baixar os eventos para auditoria. O resultado e o histórico indicam se o caso teve análise local, busca de fontes ou uma tentativa de verificação factual. O sistema registra a etapa de verificação factual apenas se tiver chamado o Gemini com evidências.
 
 ## Modelos e ferramentas
 

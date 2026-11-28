@@ -6,7 +6,7 @@ export const languageNames = Object.freeze({
 
 const signals = {
   loss: [
-    /risco|bloquei\w*|suspend\w*|multas?|penalidade|perder|cancelamento/iu,
+    /risco|bloquei\w*|suspend\w*|multas?|penalidade|perder|cancelamento|evit[ea]\w*\s+(?:\w+\s+){0,2}(?:consequências|complicações)/iu,
     /\b(risk|suspend\w*|blocked|penalty|fines?|lose|revok\w*)\b/iu,
     /riesgo|perder|suspend\w*|bloque\w*|multas?/iu,
     /gesperrt|verlieren|strafe|sperrung|risiko/iu,
@@ -20,7 +20,7 @@ const signals = {
     /तुरंत|अभी|आज|मिनट|अंतिम समय/u, /立即|马上|今天|分钟|限时|紧急/u,
   ],
   scarcity: [
-    /últim[oa]s?|unidades restantes|vagas limitadas|estoque limitado|enquanto durar/iu,
+    /últim[oa]s?|unidades restantes|vagas limitadas|estoque limitado|enquanto durar|por tempo limitado/iu,
     /\b(last chance|only \d+ left|limited stock|while supplies last|limited spots)\b/iu,
     /última oportunidad|últimas unidades|cupos limitados|últimas plazas/iu,
     /letzte chance|nur noch|begrenzter vorrat|wenige plätze/iu,
@@ -49,6 +49,9 @@ function firstMatch(words, text) {
 
 export function examine(input, kind) {
   const domains = new Set();
+  const senderAddress = input.match(/^(?:from|de|remetente|von|发件人|प्रेषक)\s*:\s*[^\r\n]*?@([a-z0-9][a-z0-9.-]*\.[a-z]{2,63})\b/im)?.[1] ??
+    input.match(/^[^\r\n<>]*<[^<>\s@]+@([a-z0-9][a-z0-9.-]*\.[a-z]{2,63})>\s*$/im)?.[1];
+  const senderDomain = senderAddress ? safeWebUrl(`https://${senderAddress}`)?.hostname : undefined;
   for (const match of input.matchAll(/https?:\/\/[^\s<>"']+/giu)) {
     const url = safeWebUrl(match[0].replace(/[),.!?]+$/, ''));
     if (url) domains.add(url.hostname);
@@ -70,6 +73,7 @@ export function examine(input, kind) {
     signals: detected,
     actions: Object.entries(actions).filter(([, regex]) => regex.test(safeText)).map(([type]) => type),
     domains: [...domains].slice(0, 6),
+    senderDomain: senderDomain ?? '',
     injected: injectedInstructions.test(safeText),
   };
 }

@@ -49,7 +49,7 @@ export function redact(text) {
   return text
     .replace(/https?:\/\/[^\s<>"']+/giu, match => safeWebUrl(match)?.hostname ?? '[URL]')
     .replace(/[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[\p{L}]{2,}/giu, '[email]')
-    .replace(/\b\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\b|\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g, '[ID]')
+    .replace(/\b\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\b|(?<![\d*])[\d*]{3}\.[\d*]{3}\.[\d*]{3}-[\d*]{2}(?![\d*])/g, '[ID]')
     .replace(/(?:\+?\d[ .()-]?){9,}\d/g, '[ID]')
     .replace(/\b(?:AIza[\w-]{30,}|gh[pousr]_\w{20,}|sk_[\w-]{20,}|slr_live_[\w-]{10,})\b/g, '[key]');
 }

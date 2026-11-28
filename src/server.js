@@ -82,7 +82,7 @@ const server = createServer(async (request, response) => {
     const owner = getSession(request, response);
     if (request.method === 'GET' && pathname === '/api/status') return send(response, 200, providers.configuration);
     if (request.method === 'GET' && pathname === '/api/cases') {
-      return send(response, 200, [...cases.values()].filter(run => run.owner === owner).reverse().map(({ id, status, kind, createdAt }) => ({ id, status, kind, createdAt })));
+      return send(response, 200, [...cases.values()].filter(run => run.owner === owner).reverse().map(({ id, status, kind, createdAt, coverage }) => ({ id, status, kind, createdAt, coverage })));
     }
     if (request.method === 'POST' && pathname === '/api/cases') {
       const session = sessions.get(owner);

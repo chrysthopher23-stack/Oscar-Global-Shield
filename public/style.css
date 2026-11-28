@@ -110,6 +110,7 @@ textarea::placeholder, input::placeholder { color: #b7c3c9; }
 .field input, .field select { min-height: 38px; }
 .consent { display: flex; align-items: start; gap: 7px; color: var(--muted); margin-top: 12px; font-size: .77rem; }
 .consent input { flex: 0 0 16px; width: 16px; height: 16px; margin: 1px 0 0; accent-color: var(--gold); }
+.lookup-state { margin-top: 6px; font-size: .75rem; }
 .form-bottom { display: grid; grid-template-columns: 1fr; gap: 6px; margin-top: 12px; }
 .gold { background: linear-gradient(#ffdf89, #e8b647); color: #1b1305; border: 1px solid #ffdc7a; font-weight: 800; font-size: .95rem; min-height: 45px; }
 .gold:not(:disabled):hover { background: #ffe09a; }
