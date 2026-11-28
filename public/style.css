@@ -138,7 +138,14 @@ textarea::placeholder, input::placeholder { color: #b7c3c9; }
 .analyze-button::before {
   z-index: -2;
   inset: 0;
-  background: conic-gradient(#20dc73, #27e5ed 60deg, #ef324b 120deg, #ffca4a 180deg, #141519 240deg, #fff 300deg, #20dc73);
+  background: conic-gradient(
+    #20dc73 0deg 60deg,
+    #27e5ed 60deg 120deg,
+    #ef324b 120deg 180deg,
+    #ffca4a 180deg 240deg,
+    #050505 240deg 300deg,
+    #fff 300deg 360deg
+  );
   animation: analyze-ring var(--turn-duration) linear infinite;
 }
 .analyze-button::after { z-index: -1; inset: 7px; background: linear-gradient(145deg, #ffe9a4, #f4c75a 56%, #e0a635); }

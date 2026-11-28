@@ -102,6 +102,7 @@ function render() {
   $('characters').textContent = `${content.value.length.toLocaleString(locale)} / ${Number(10_000).toLocaleString(locale)}`;
   const analyzing = submitting || current?.status === 'running';
   const start = $('start');
+  start.textContent = t(analyzing ? 'analyzeBusy' : 'analyzeAction');
   start.disabled = analyzing;
   start.setAttribute('aria-busy', String(analyzing));
   const external = $('external').checked;
