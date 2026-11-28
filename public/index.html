@@ -80,14 +80,29 @@
         </div>
         <div id="detail" hidden>
           <section class="panel case-header">
-            <div><span data-t="case"></span><h2 id="case-title"></h2></div>
-            <div class="case-progress"><span id="run-status"></span><progress id="progress" max="100" value="0" data-label="progress"></progress></div>
+            <div><span id="case-label"></span><h2><span class="icon" id="case-icon" aria-hidden="true"></span><span id="case-title"></span></h2><p id="case-meta" class="muted"></p></div>
             <button type="button" id="stop" class="outline danger" hidden><span class="icon" data-icon="stop"></span><span data-t="stop"></span></button>
+            <div class="case-progress"><span id="run-status"></span><progress id="progress" max="100" value="0" data-label="progress"></progress></div>
           </section>
           <div class="detail-layout">
-            <section class="panel monitor"><h2><span class="icon" data-icon="pulse"></span><span data-t="timeline"></span></h2><ol id="timeline"></ol></section>
-            <section class="panel findings"><div class="report-tabs" id="report-tabs"></div><div id="report-body"></div></section>
-            <section class="panel evidence"><h2><span class="icon" data-icon="stack"></span><span data-t="sources"></span></h2><ol id="sources"></ol><button type="button" id="export" class="outline" data-t="export" hidden></button></section>
+            <div class="detail-column">
+              <section class="panel monitor"><h2><span class="icon" data-icon="pulse" aria-hidden="true"></span><span data-t="monitor"></span></h2><ol id="stages" class="stage-list"></ol>
+                <details id="technical-details" hidden><summary data-t="technical"></summary><ol id="technical-events"></ol></details>
+              </section>
+              <section class="panel evidence"><h2><span class="icon" data-icon="stack" aria-hidden="true"></span><span id="source-heading"></span></h2><ol id="sources"></ol><button type="button" id="export" class="outline" data-t="export" hidden></button></section>
+            </div>
+            <div class="detail-column">
+              <section class="panel findings"><div class="report-tabs" id="report-tabs"></div><div id="report-body"></div></section>
+              <section class="panel contradictions"><h2><span class="icon" data-icon="warning" aria-hidden="true"></span><span data-t="contradictions"></span></h2><div id="contradiction-body"></div></section>
+            </div>
+            <div class="detail-column">
+              <section class="panel relationship-map"><h2><span class="icon" data-icon="tree-structure" aria-hidden="true"></span><span data-t="relationshipMap"></span></h2><div id="relationship-map"></div></section>
+              <section class="panel classification"><h2><span class="icon" data-icon="shield-check" aria-hidden="true"></span><span data-t="classification"></span></h2><div id="classification-body"></div></section>
+            </div>
+            <div class="detail-column">
+              <section class="panel timeline-panel"><h2><span class="icon" data-icon="clock-counter-clockwise" aria-hidden="true"></span><span data-t="timelineReport"></span></h2><ol id="timeline" class="timeline-list"></ol></section>
+              <section class="panel recommendations"><h2><span class="icon" data-icon="check-circle" aria-hidden="true"></span><span data-t="recommendations"></span></h2><ul class="action-list"><li data-t="holdAction"></li><li data-t="checkChannel"></li><li data-t="checkOffer"></li></ul></section>
+            </div>
           </div>
         </div>
       </div>

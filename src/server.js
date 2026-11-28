@@ -14,7 +14,8 @@ const assets = new Map([
   ['/soteria.webp', ['soteria.webp', 'image/webp']],
 ]);
 for (const icon of ['shield-check', 'house', 'clock-counter-clockwise', 'stack', 'question', 'sliders-horizontal',
-  'chart-bar', 'globe', 'envelope-simple', 'link', 'buildings', 'paperclip', 'arrow-right', 'check-circle', 'stop', 'pulse', 'sun', 'moon']) {
+  'chart-bar', 'globe', 'envelope-simple', 'link', 'buildings', 'paperclip', 'arrow-right', 'check-circle', 'stop', 'pulse', 'sun', 'moon',
+  'warning', 'tree-structure']) {
   assets.set(`/icons/${icon}.svg`, [`../node_modules/@phosphor-icons/core/assets/regular/${icon}.svg`, 'image/svg+xml']);
 }
 for (const weight of [400, 600, 800]) {

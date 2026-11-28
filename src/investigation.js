@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { checkCommercial, checkFindings, examine, languageNames, makeQueries } from './analysis.js';
+import { checkCommercial, checkFindings, examine, languageNames, makeQueries, mapRelationships } from './analysis.js';
 import { addSources, planSchema, reportSchema, translationSchema } from './providers.js';
 import { publicSearchTerm, redact, sourceGroup } from './safety.js';
 
@@ -21,8 +21,8 @@ export function startRun(owner, input, providers) {
     id: randomUUID(), owner, controller, status: 'running', progress: 0, createdAt: Date.now(),
     kind: input.kind, locale: input.locale, market: input.market, external: input.external,
     coverage: input.external ? 'pending' : 'localComplete',
-    events: [], sources: [], companies: [], findings: [], commercial: checkCommercial(null, []), translations: {}, translationsInFlight: new Map(),
-    observations: { signals: [], actions: [], domains: [], injected: false },
+    events: [], sources: [], companies: [], relationships: [], findings: [], commercial: checkCommercial(null, []), translations: {}, translationsInFlight: new Map(),
+    observations: { signals: [], actions: [], domains: [], senderDomain: '', companyMentions: [], claimExcerpts: [], injected: false },
   };
   void investigate(run, input, providers, controller.signal).catch(error => {
     if (terminal.has(run.status)) return;
@@ -95,9 +95,11 @@ async function investigate(run, input, providers, stopSignal) {
   // Yield so a case can be returned to the client before its first analysis step.
   await new Promise(resolve => setImmediate(resolve));
   signal.throwIfAborted();
-  run.observations = examine(input.content, input.kind);
+  run.observations = examine(input.content, input.kind, input.locale);
   run.progress = 25;
   addEvent(run, 'signals');
+  if (run.observations.senderDomain || run.observations.domains.length) addEvent(run, 'domainsObserved');
+  run.relationships = mapRelationships(run.observations, run.companies, run.sources);
   if (run.observations.injected) addEvent(run, 'injection');
 
   let plan;
@@ -118,7 +120,7 @@ async function investigate(run, input, providers, stopSignal) {
   const queries = run.observations.injected && !input.subject ? [] : makeQueries({ ...input, subject: publicSubject }, run.observations, plan);
 
   if (input.external && queries.length) {
-    addEvent(run, 'sources');
+    addEvent(run, 'searchStarted');
     const search = (query, excludeDomains) => withProvider(run, 'Keenable', signal,
       () => providers.keenable(query, signal, excludeDomains), result => addSources(run.sources, result, 'Keenable'));
     const [identity, offer, independent] = queries;
@@ -133,12 +135,15 @@ async function investigate(run, input, providers, stopSignal) {
     if (companyQuery && providers.akta) {
       await withProvider(run, 'akta.pro', signal, () => providers.akta(companyQuery, signal), result => { run.companies = result.companies; });
     }
+    if (run.sources.length) addEvent(run, 'sourcesLocated');
+    run.relationships = mapRelationships(run.observations, run.companies, run.sources);
     if (providers.solari) await withProvider(run, 'Solari', signal, () => providers.solari(signal));
   } else {
     addEvent(run, input.external ? 'noSubject' : 'localOnly');
   }
 
   signal.throwIfAborted();
+  if (run.relationships.length) addEvent(run, 'relationshipsMapped');
   run.progress = 78;
   run.coverage = !input.external ? 'localComplete' : !queries.length ? 'needsSubject' :
     !run.sources.length ? 'lookupEmpty' : 'lookupComplete';
@@ -149,12 +154,16 @@ async function investigate(run, input, providers, stopSignal) {
         { text, market: input.market, sources: run.sources.map(({ id, domain, excerpt }) => ({ id, domain, excerpt })) }, reportSchema, signal, record);
       run.findings = checkFindings(result, run.sources);
       run.commercial = checkCommercial(result, run.sources);
-      if (Array.isArray(result?.findings) && Array.isArray(result.commercial)) run.coverage = 'reviewComplete';
+      if (Array.isArray(result?.findings) && Array.isArray(result.commercial)) {
+        run.coverage = 'reviewComplete';
+        addEvent(run, 'factsReviewed');
+      }
     } catch { signal.throwIfAborted(); }
   }
 
   signal.throwIfAborted();
   run.progress = 100;
   run.status = 'completed';
+  addEvent(run, 'reportReady');
   addEvent(run, run.coverage);
 }

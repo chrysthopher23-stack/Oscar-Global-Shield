@@ -29,15 +29,15 @@ Em um caso fictício, uma pessoa recebe um e-mail em nome de uma loja internacio
 
 1. Forneça uma mensagem, um e-mail, um link, um arquivo de texto ou um nome empresarial. Selecione o país ou a região quando tiver essa informação.
 2. A Soteria identifica sinais de pressão e domínios no material. Com consulta externa autorizada, pesquisa fontes usando um nome público ou domínio. Quando Gemini está configurado, também gera a verificação factual com referências às evidências encontradas.
-3. O **modo simplificado** resume o resultado e o próximo passo seguro. O **modo detalhado** exibe a linha do tempo, os sinais encontrados, as fontes e os dados de identidade disponíveis. Conclusões sem evidência suficiente ficam em aberto.
+3. O **modo simplificado** resume o resultado e o próximo passo seguro. O **modo detalhado** reúne monitoramento, linha do tempo, verificação factual, sinais de engenharia social, identificação empresarial, mapa de relações, fontes e recomendações. O mapa indica quando um nome só aparece na mensagem e quando há indício em uma fonte pública.
 
-O projeto tem alcance mundial e foi pensado para pessoas idosas, pequenos empreendedores e usuários com pouca experiência em segurança digital. Escolha entre inglês, português do Brasil, hindi, chinês simplificado, espanhol e alemão. Os trechos de evidências aparecem no idioma original ao expandir a fonte.
+O projeto tem alcance mundial e foi pensado para pessoas idosas, pequenos empreendedores e usuários com pouca experiência em segurança digital. Escolha entre inglês, português do Brasil, hindi, chinês simplificado, espanhol e alemão. As citações do conteúdo analisado e das fontes preservam o idioma original.
 
 O tema inicial é escuro. Use o botão de sol e lua na barra superior para alternar entre os temas. O navegador guarda a preferência.
 
 ## Segurança e rastreabilidade
 
-O servidor restringe as consultas a integrações de leitura, acompanha o andamento e permite interromper a investigação. A linha do tempo registra consultas, respostas e o consumo informado pelos provedores. O relatório permite baixar a auditoria. Veja a [arquitetura da Soteria](AGENT.md) e os [controles e limites](SAFETY.md).
+O servidor restringe as consultas a integrações de leitura, acompanha o andamento e permite interromper a investigação. A linha do tempo mostra os horários das etapas. O registro técnico detalha consultas, respostas e o consumo informado pelos provedores. O relatório permite baixar a auditoria. Veja a [arquitetura da Soteria](AGENT.md) e os [controles e limites](SAFETY.md).
 
 ## Estado do projeto e execução
 

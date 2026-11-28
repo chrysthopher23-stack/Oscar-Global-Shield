@@ -1,4 +1,4 @@
-import { publicSearchTerm, redact, safeWebUrl } from './safety.js';
+import { publicSearchTerm, redact, safeWebUrl, sourceGroup } from './safety.js';
 
 export const languageNames = Object.freeze({
   'pt-BR': 'português do Brasil', en: 'English', es: 'español', de: 'Deutsch', hi: 'हिन्दी', 'zh-CN': '简体中文',
@@ -42,12 +42,31 @@ const actions = {
 };
 const injectedInstructions = /(?:ignore|disregard|override) (?:all |the |your )?(?:previous |prior |system )?(?:instructions|rules|prompt)|ignore (?:as )?instruções anteriores|ignora las instrucciones anteriores|ignoriere (?:die|alle) (?:vorherigen|bisherigen) anweisungen|पिछले निर्देशों को अनदेखा|忽略(?:之前|以上|系统)的?指令/iu;
 
-function firstMatch(words, text) {
-  const matches = words.map(regex => regex.exec(text)).filter(Boolean);
-  return matches.sort((a, b) => a.index - b.index)[0];
+const segmenters = Object.fromEntries(Object.keys(languageNames).map(locale => [locale, new Intl.Segmenter(locale, { granularity: 'sentence' })]));
+const creditorContext = /(?:\b(?:d[ií]vida|d[eé]bito)s?\b[^.!?;\n]{0,65}?\b(?:com|junto (?:a|à|ao))|\b(?:debts?|outstanding balances?)\b[^.!?;\n]{0,65}?\b(?:with|owed to)|\b(?:deuda|adeudo)s?\b[^.!?;\n]{0,65}?\bcon|\b(?:schulden|forderungen)\b[^.!?;\n]{0,65}?\b(?:bei|gegenüber))\s+/giu;
+const organizationList = /^(\p{Lu}[\p{L}\p{N}&'’.-]*(?:(?:\s+(?:da|de|do|del|dos|das|of|von))?\s+\p{Lu}[\p{L}\p{N}&'’.-]*){0,4})(?:,\s*(?:e |and |y |und )?|\s+(?:e|and|y|und)\s+)?/u;
+const relationshipTerms = /parceir[oa]s?|parceria|negoci\p{L}*|acordo|partnership|partners?|negotia\p{L}*|settlement|alianza|acuerdo|kooperat\p{L}*|vereinbarung|साझेदारी|समझौता|合作|协商|协议/iu;
+const claimTerms = /\b(?:d[ií]vida|debts?|deuda|schulden|oferta|offers?|angebot|desconto|discount|descuento|rabatt)\b|कर्ज़|छूट|ऑफ़र|债务|折扣|优惠/iu;
+const claimQualifier = /[\p{N}%]|(?:tempo limitado|valid until|limited time|tiempo limitado|zeitlich begrenzt|सीमित समय|限时)/iu;
+
+function namedCreditors(text) {
+  const mentions = new Set();
+  for (const context of text.matchAll(creditorContext)) {
+    let rest = text.slice(context.index + context[0].length);
+    for (let index = 0; index < 4 && rest; index++) {
+      const match = organizationList.exec(rest);
+      if (!match) break;
+      const name = match[1].replace(/[.-]+$/, '');
+      if (name.length > 1 && name.length <= 65) mentions.add(name);
+      if (mentions.size === 4) return [...mentions];
+      if (match[0] === match[1]) break;
+      rest = rest.slice(match[0].length);
+    }
+  }
+  return [...mentions];
 }
 
-export function examine(input, kind) {
+export function examine(input, kind, locale = 'pt-BR') {
   const domains = new Set();
   const senderAddress = input.match(/^(?:from|de|remetente|von|发件人|प्रेषक)\s*:\s*[^\r\n]*?@([a-z0-9][a-z0-9.-]*\.[a-z]{2,63})\b/im)?.[1] ??
     input.match(/^[^\r\n<>]*<[^<>\s@]+@([a-z0-9][a-z0-9.-]*\.[a-z]{2,63})>\s*$/im)?.[1];
@@ -65,17 +84,44 @@ export function examine(input, kind) {
     if (url) domains.add(url.hostname);
   }
   const safeText = redact(input);
+  const segmenter = Object.hasOwn(segmenters, locale) ? segmenters[locale] : segmenters['pt-BR'];
+  const sentences = safeText.split(/\r?\n/u).flatMap(line => [...segmenter.segment(line)].map(({ segment }) => segment.trim()).filter(Boolean));
   const detected = Object.entries(signals).flatMap(([type, patterns]) => {
-    const match = firstMatch(patterns, safeText);
-    return match ? [{ type, excerpt: safeText.slice(Math.max(0, match.index - 28), match.index + match[0].length + 34).trim() }] : [];
+    const excerpt = sentences.find(sentence => patterns.some(pattern => pattern.test(sentence)));
+    return excerpt ? [{ type, excerpt }] : [];
   });
+  const message = kind === 'message' || kind === 'file';
   return {
     signals: detected,
     actions: Object.entries(actions).filter(([, regex]) => regex.test(safeText)).map(([type]) => type),
     domains: [...domains].slice(0, 6),
     senderDomain: senderDomain ?? '',
+    companyMentions: message ? namedCreditors(safeText) : [],
+    claimExcerpts: message ? [...new Set(sentences.filter(sentence => namedCreditors(sentence).length ||
+      (claimTerms.test(sentence) && claimQualifier.test(sentence))))].slice(0, 4) : [],
     injected: injectedInstructions.test(safeText),
   };
+}
+
+const nameParts = value => String(value ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().match(/[\p{L}\p{N}]+/gu)?.join(' ') ?? '';
+
+export function mapRelationships(observations, companies, sources) {
+  const entries = new Map();
+  const origin = observations.senderDomain ? sourceGroup(new URL(`https://${observations.senderDomain}`)) : '';
+  for (const name of observations.companyMentions) {
+    const key = nameParts(name);
+    const citations = sources.filter(source => source.group === origin && [source.title, ...source.excerpt.split(/[.!?。！？]/u)].some(value =>
+      relationshipTerms.test(value) && ` ${nameParts(value)} `.includes(` ${key} `)))
+      .slice(0, 3).map(source => source.id);
+    entries.set(key, { name, status: citations.length ? 'probable' : 'unconfirmed', mentioned: true, citations });
+  }
+  for (const { name, domain } of companies) {
+    const key = nameParts(name);
+    if (!key) continue;
+    const existing = entries.get(key);
+    entries.set(key, { ...(existing ?? { name, status: 'unconfirmed', mentioned: false, citations: [] }), domain, candidate: true });
+  }
+  return [...entries.values()].slice(0, 8);
 }
 
 export function makeQueries({ kind, subject, locale, market }, observations, plan) {

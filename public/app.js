@@ -27,6 +27,12 @@ const timeAt = at => new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: 
 const currentFindings = () => current.locale === locale ? current.findings : current.translations[locale] ?? [];
 const caseStatus = run => t(run.status === 'completed' ? (run.coverage || 'completed') : run.status);
 const coverageNotes = { localComplete: 'localNote', needsSubject: 'subjectNote', lookupEmpty: 'emptyLookupNote', lookupComplete: 'sourcesNote' };
+const milestones = {
+  started: 'started', localStarted: 'localStarted', signals: 'contentAnalyzed', domainsObserved: 'domainsObserved',
+  injection: 'injection', searchStarted: 'searchStarted', sources: 'searchStarted', sourcesLocated: 'sourcesLocated',
+  relationshipsMapped: 'relationshipsMapped', crosscheck: 'crosscheck', factsReviewed: 'factsReviewed',
+  reportReady: 'reportReady', lookupEmpty: 'lookupEmpty', needsSubject: 'needsSubject', failed: 'failed', cancelled: 'cancelled',
+};
 
 function element(tag, text, className) {
   const el = document.createElement(tag);
@@ -36,6 +42,13 @@ function element(tag, text, className) {
 }
 
 function pill(text, style) { return element('span', text, `pill ${style || ''}`); }
+
+function icon(name) {
+  const image = element('span', undefined, 'icon');
+  image.dataset.icon = name;
+  image.setAttribute('aria-hidden', 'true');
+  return image;
+}
 
 function listEntry(list, title, subtitle) {
   const entry = element('li');
@@ -131,45 +144,112 @@ function renderResult() {
 }
 
 function renderDetail() {
-  const { status, progress, events, sources, kind: caseKind, createdAt } = current;
-  $('case-title').textContent = `${t(caseKind)} · ${new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(createdAt)}`;
+  const { status, progress, events, sources, kind: caseKind, createdAt, observations } = current;
+  $('case-label').textContent = `${t('case')} • ${current.id.slice(0, 8).toUpperCase()}`;
+  $('case-title').textContent = t(`${caseKind}Report`);
+  $('case-icon').dataset.icon = { message: 'envelope-simple', link: 'link', company: 'buildings', file: 'paperclip' }[caseKind];
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(createdAt);
+  $('case-meta').textContent = [date, t(caseKind), observations.senderDomain].filter(Boolean).join(' · ');
   $('run-status').textContent = status === 'running' && current.external ? `${t(status)} · ${progress}%` : caseStatus(current);
-  $('progress').hidden = status !== 'running' || !current.external;
+  $('run-status').dataset.state = status;
+  $('progress').hidden = status !== 'running' && status !== 'completed';
   $('progress').value = progress;
   $('stop').hidden = status !== 'running';
   $('export').hidden = status === 'running';
 
-  const timeline = $('timeline');
-  timeline.replaceChildren();
-  for (const event of events) {
-    const usage = Object.entries(event.usage ?? {}).flatMap(([key, value]) => {
-      if (value === null || value === undefined) return [];
-      const names = { inputTokens: 'tokensIn', outputTokens: 'tokensOut', thinkingTokens: 'thinkingTokens', results: 'evidenceCount', costUsd: 'cost', credits: 'credits', remaining: 'remaining' };
-      if (!names[key]) return key === 'status' ? [`HTTP ${value}`] : [];
-      const display = key === 'costUsd' ? new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD', maximumFractionDigits: 6 }).format(value) : value.toLocaleString(locale);
-      return [`${t(names[key])} ${display}`];
-    });
-    listEntry(timeline, `${timeAt(event.at)}  ${t(event.event)}`, [event.provider, ...usage].filter(Boolean).join(' · '));
-  }
+  renderProgress(events, status);
 
   const sourceList = $('sources');
+  $('source-heading').textContent = sources.length ? `${t('sources')} (${sources.length.toLocaleString(locale)})` : t('sources');
   sourceList.replaceChildren();
-  if (!sources.length) sourceList.append(element('li', t(current.coverage === 'localComplete' ? 'localNote' : 'noSources'), 'muted'));
+  if (!sources.length) sourceList.append(element('li', t(status === 'running' && current.external ? 'searchStarted' : 'noSources'), 'muted'));
   for (const source of sources) {
     const entry = element('li');
-    const link = element('a', `${source.id} · ${source.domain}`);
-    link.href = source.url;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    entry.append(link, element('span', source.provider, 'muted'));
+    entry.append(sourceLink(source), element('span', [source.title && source.title !== source.domain ? source.domain : '', source.provider].filter(Boolean).join(' · '), 'muted'));
     if (source.excerpt) {
       const details = element('details');
-      details.append(element('summary', t('original')), element('p', source.excerpt));
+      details.append(element('summary', t('searchExcerpt')), element('p', source.excerpt));
       entry.append(details);
     }
     sourceList.append(entry);
   }
   renderReport();
+  renderRelationships();
+  renderContradictions();
+
+  const classification = $('classification-body');
+  const verdict = status === 'completed' ? (observations.signals.length ? 'pressure' : 'inconclusive') : status;
+  classification.replaceChildren(element('h3', t(verdict), `result-banner ${verdict}`));
+  if (status === 'completed') classification.append(element('p', caseStatus(current), 'muted'));
+}
+
+function renderProgress(events, status) {
+  const timeline = $('timeline');
+  timeline.replaceChildren();
+  for (const { at, event, provider } of events) {
+    if (provider || !Object.hasOwn(milestones, event)) continue;
+    const item = element('li');
+    const time = element('time', timeAt(at));
+    time.dateTime = at;
+    item.append(time, element('span', t(milestones[event])));
+    timeline.append(item);
+  }
+
+  const stages = $('stages');
+  const seen = new Set(events.filter(event => !event.provider).map(event => event.event));
+  const phases = [
+    ['analyzeStage', true, seen.has('signals')],
+    ['searchStage', current.external, seen.has('sourcesLocated'), seen.has('searchStarted') || seen.has('sources')],
+    ['mapStage', Boolean(current.relationships?.length), seen.has('relationshipsMapped')],
+    ['factsStage', seen.has('crosscheck'), seen.has('factsReviewed'), seen.has('crosscheck')],
+    ['reportStage', true, seen.has('reportReady') || status === 'completed'],
+  ];
+  stages.replaceChildren();
+  const active = phases.findIndex(([, applies, done]) => applies && !done);
+  for (const [index, [label, applies, done, attempted]] of phases.entries()) {
+    const state = done ? 'stageDone' : applies && status === 'running' ? (index === active ? 'stageActive' : 'stagePending') : attempted ? 'stagePartial' : 'stageSkipped';
+    const item = element('li', undefined, 'stage');
+    item.dataset.state = state;
+    item.append(element('span', t(label)), element('small', t(state)));
+    stages.append(item);
+  }
+
+  const technical = $('technical-events');
+  const calls = events.filter(event => event.provider);
+  $('technical-details').hidden = calls.length === 0;
+  technical.replaceChildren();
+  const formatCost = new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD', maximumFractionDigits: 6 });
+  const names = { inputTokens: 'tokensIn', outputTokens: 'tokensOut', thinkingTokens: 'thinkingTokens', results: 'evidenceCount', costUsd: 'cost', credits: 'credits', remaining: 'remaining' };
+  for (const event of calls) {
+    const usage = Object.entries(event.usage ?? {}).flatMap(([key, value]) => {
+      if (value == null) return [];
+      if (!Object.hasOwn(names, key)) return key === 'status' ? [`HTTP ${value}`] : [];
+      return [`${t(names[key])} ${key === 'costUsd' ? formatCost.format(value) : value.toLocaleString(locale)}`];
+    });
+    listEntry(technical, `${timeAt(event.at)} · ${t(event.event)}`, [event.provider, ...usage].join(' · '));
+  }
+}
+
+function sourceLink(source, label = source.title || source.domain) {
+  const link = element('a', label);
+  link.href = source.url;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  return link;
+}
+
+function citationsFor(ids, compact = false) {
+  const list = element('ul', undefined, 'citation-list');
+  for (const id of ids) {
+    const source = current.sources.find(entry => entry.id === id);
+    if (!source) continue;
+    const item = element('li');
+    const link = sourceLink(source, compact ? source.domain : undefined);
+    if (compact) link.title = source.title || source.domain;
+    item.append(link);
+    list.append(item);
+  }
+  return list;
 }
 
 function renderReport() {
@@ -193,9 +273,7 @@ function renderReport() {
     const list = element('ul', undefined, 'report-list');
     for (const signal of current.observations.signals) {
       const entry = listEntry(list, t(signal.type));
-      const details = element('details');
-      details.append(element('summary', t('original')), element('p', signal.excerpt));
-      entry.append(details);
+      entry.append(element('blockquote', signal.excerpt, 'message-quote'));
     }
     if (!list.childElementCount) list.append(element('li', t('noSignals'), 'muted'));
     body.append(list);
@@ -205,28 +283,27 @@ function renderReport() {
     return;
   }
   if (tab === 'relationships') {
-    const list = element('ul', undefined, 'report-list relation-list');
-    for (const domain of current.observations.domains) listEntry(list, domain, t('observed'));
-    for (const row of current.companies) listEntry(list, row.name, [t('candidate'), row.domain].filter(Boolean).join(' · '));
-    if (!list.childElementCount) list.append(element('li', t('noDomains'), 'muted'));
-    body.append(list);
-    return;
-  }
-  const commercial = element('details', undefined, 'commercial');
-  commercial.append(element('summary', t('commercial')));
-  const answers = element('ul', undefined, 'report-list');
-  for (const [topic, row] of Object.entries(current.commercial)) {
-    const answer = listEntry(answers, t(topic), t(row.answer));
-    if (row.citations.length) answer.append(element('span', row.citations.join(' · '), 'citations'));
-  }
-  commercial.append(answers);
-  body.append(commercial);
-  if (!current.findings.length) {
-    body.append(element('p', t(coverageNotes[current.coverage] || 'noFindings'), 'muted'));
+    const { domains, senderDomain } = current.observations;
+    const { table, rows } = reportTable(['entity', 'verification', 'evidenceColumn']);
+    for (const domain of new Set([senderDomain, ...domains].filter(Boolean))) {
+      const row = rows.insertRow();
+      row.insertCell().textContent = domain;
+      row.insertCell().append(pill(t('unconfirmed')));
+      row.insertCell().textContent = t(domain === senderDomain ? 'senderObserved' : 'observed');
+    }
+    for (const relation of current.relationships ?? current.companies.map(company => ({ ...company, status: 'unconfirmed', citations: [], candidate: true }))) {
+      const row = rows.insertRow();
+      row.insertCell().append(element('strong', relation.name));
+      if (relation.domain) row.cells[0].append(element('p', relation.domain, 'muted'));
+      row.insertCell().append(pill(t(relation.status), relation.status));
+      row.insertCell().append(element('span', t(relation.candidate ? 'candidate' : 'namedInMessage')), citationsFor(relation.citations));
+    }
+    if (!rows.rows.length) emptyReportRow(rows, 'noDomains');
+    body.append(table);
     return;
   }
   const findings = currentFindings();
-  if (!findings.length) {
+  if (current.findings.length && !findings.length) {
     const id = current.id;
     const requested = locale;
     const key = `${id}:${requested}`;
@@ -244,13 +321,93 @@ function renderReport() {
       if (current?.id === id) render();
     };
     body.append(element('p', t(attempt === 'failed' ? 'translateFail' : 'otherLanguage'), 'muted translation-hint'), button);
+  } else {
+    const { table, rows } = reportTable(['claim', 'verification', 'evidenceColumn']);
+    const extracted = current.status === 'completed' && current.coverage !== 'reviewComplete' ? current.observations.claimExcerpts ?? [] : [];
+    const entries = findings.length ? findings : extracted.map(claim => ({ claim, status: 'unconfirmed', explanation: t('claimPending'), citations: [] }));
+    for (const finding of entries) {
+      const row = rows.insertRow();
+      row.insertCell().textContent = finding.claim;
+      row.insertCell().append(pill(t(finding.status), finding.status));
+      row.insertCell().append(element('p', finding.explanation), citationsFor(finding.citations));
+    }
+    if (!rows.rows.length) emptyReportRow(rows, current.status === 'running' ? 'running' : coverageNotes[current.coverage] || 'noFindings');
+    body.append(table);
+  }
+
+  const commercial = element('details', undefined, 'commercial');
+  commercial.append(element('summary', t('commercial')));
+  const answers = element('ul', undefined, 'report-list');
+  for (const [topic, row] of Object.entries(current.commercial)) {
+    listEntry(answers, t(topic), t(row.answer)).append(citationsFor(row.citations));
+  }
+  commercial.append(answers);
+  body.append(commercial);
+}
+
+function reportTable(columns) {
+  const table = element('table', undefined, 'report-table');
+  const header = table.createTHead().insertRow();
+  for (const column of columns) {
+    const cell = element('th', t(column));
+    cell.scope = 'col';
+    header.append(cell);
+  }
+  return { table, rows: table.createTBody() };
+}
+
+function emptyReportRow(rows, message) {
+  const cell = rows.insertRow().insertCell();
+  cell.colSpan = 3;
+  cell.append(element('p', t(message), 'muted'));
+}
+
+function renderRelationships() {
+  const map = $('relationship-map');
+  const { relationships = [], observations, kind: currentKind } = current;
+  const label = element('div', undefined, 'map-node map-origin');
+  const sender = observations.senderDomain || (currentKind === 'link' ? observations.domains[0] : '');
+  label.append(icon(currentKind === 'message' ? 'envelope-simple' : 'shield-check'), element('strong', t(currentKind === 'message' ? 'communication' : `${currentKind}Report`)));
+  if (sender) label.append(element('span', sender, 'muted'));
+  map.replaceChildren(label);
+  if (!relationships.length) {
+    map.append(element('p', t('noRelations'), 'muted map-empty'));
+    return;
+  }
+
+  const branches = element('ul', undefined, 'map-branches');
+  for (const relation of relationships) {
+    const branch = element('li', undefined, 'map-branch');
+    branch.dataset.status = relation.status;
+    const node = element('div', undefined, 'map-node');
+    node.append(icon('buildings'), element('strong', relation.name), element('span', t(relation.candidate ? 'candidate' : 'namedInMessage'), 'muted'));
+    if (relation.domain) node.append(element('span', relation.domain, 'muted'));
+    node.append(pill(t(relation.status), relation.status));
+    if (relation.citations.length) node.append(element('span', t('sourceIndication'), 'muted'), citationsFor(relation.citations.slice(0, 1), true));
+    branch.append(node);
+    branches.append(branch);
+  }
+  const legend = element('ul', undefined, 'map-legend');
+  for (const status of ['confirmed', 'probable', 'unconfirmed']) {
+    const item = element('li', t(status === 'confirmed' ? 'confirmedRelation' : status));
+    item.dataset.status = status;
+    legend.append(item);
+  }
+  map.append(branches, legend);
+}
+
+function renderContradictions() {
+  const body = $('contradiction-body');
+  const rows = currentFindings().filter(finding => finding.status === 'contradicted' || finding.status === 'omitted');
+  body.replaceChildren();
+  if (!rows.length) {
+    const key = current.findings.length && !currentFindings().length ? 'otherLanguage' : current.coverage !== 'reviewComplete' ? 'contradictionsPending' : 'noContradictions';
+    body.append(element('p', t(key), 'muted'));
     return;
   }
   const list = element('ul', undefined, 'report-list');
-  for (const finding of findings) {
-    const row = listEntry(list, finding.claim);
-    row.append(pill(t(finding.status), finding.status), element('p', finding.explanation, 'muted'));
-    if (finding.citations.length) row.append(element('span', finding.citations.join(' · '), 'citations'));
+  for (const row of rows) {
+    listEntry(list, row.claim, row.explanation).append(citationsFor(row.citations));
   }
   body.append(list);
 }

@@ -119,3 +119,62 @@ const localModeNotes = {
   'zh-CN': '关闭外部查询时，Soteria 仅分析文本。',
 };
 for (const [locale, note] of Object.entries(localModeNotes)) dictionaries[locale].localModeNote = note;
+
+const reportFields = ['monitor', 'technical', 'searchExcerpt', 'contradictions', 'relationshipMap', 'classification', 'timelineReport', 'recommendations',
+  'messageReport', 'linkReport', 'companyReport', 'fileReport', 'contentAnalyzed', 'domainsObserved', 'searchStarted', 'sourcesLocated',
+  'relationshipsMapped', 'factsReviewed', 'reportReady', 'analyzeStage', 'searchStage', 'mapStage', 'factsStage', 'reportStage',
+  'stageDone', 'stageActive', 'stagePending', 'stagePartial', 'stageSkipped', 'entity', 'verification', 'evidenceColumn', 'senderObserved',
+  'namedInMessage', 'claim', 'communication', 'noRelations', 'confirmedRelation', 'probable', 'noContradictions', 'contradictionsPending',
+  'holdAction', 'checkChannel', 'checkOffer', 'sourceIndication'];
+const reportLabels = {
+  'pt-BR': `Monitoramento em tempo real|Registro técnico das consultas|Trecho do resultado da busca|Principais contradições|Relações empresariais|Classificação da análise|Linha do tempo da investigação|Ações recomendadas
+  Análise de mensagem ou e-mail|Análise de link|Análise de empresa|Análise de arquivo|Conteúdo analisado e sinais extraídos|Domínios identificados no conteúdo|Busca de fontes iniciada|Fontes públicas localizadas|Mapa de relações gerado|Verificação factual processada|Relatório gerado
+  Analisar conteúdo|Buscar fontes públicas|Mapear relações|Verificar afirmações|Gerar relatório|Concluída|Em andamento|Aguardando|Sem resultado|Não realizada|Identidade ou domínio|Resultado|Evidência / fonte|Domínio informado no cabeçalho
+  Nome citado na mensagem|Afirmação investigada|Comunicação recebida|Nenhuma relação empresarial identificada com os dados disponíveis.|Vínculo confirmado|Relação provável|Nenhuma contradição sustentada pelas evidências analisadas.|A verificação factual está pendente. Ainda não há contradições comprovadas.
+  Pause antes de clicar, pagar ou enviar dados.|Confirme a identidade pelo canal oficial da empresa.|Confira a cobrança ou a oferta com a organização responsável.|Indício em fonte do próprio domínio`,
+  en: `Live monitoring|Technical lookup log|Search result excerpt|Key contradictions|Business relationships|Analysis classification|Investigation timeline|Recommended actions
+  Message or email analysis|Link analysis|Company analysis|File analysis|Content analyzed and signals detected|Domains identified in the content|Source lookup started|Public sources located|Relationship map created|Fact-check processed|Report generated
+  Analyze content|Search public sources|Map relationships|Check claims|Generate report|Complete|In progress|Waiting|No result|Not run|Identity or domain|Result|Evidence / source|Domain shown in the header
+  Name mentioned in the message|Claim under review|Received communication|No business relationships identified from the available data.|Confirmed relationship|Probable relationship|No contradictions supported by the evidence reviewed.|Fact-checking is pending. No contradictions have been verified yet.
+  Pause before clicking, paying, or sending data.|Confirm the sender through the organization's official channel.|Check the payment request or offer with the organization responsible.|Indication from the domain's own source`,
+  es: `Seguimiento en tiempo real|Registro técnico de consultas|Fragmento del resultado de búsqueda|Principales contradicciones|Relaciones empresariales|Clasificación del análisis|Cronología de la investigación|Acciones recomendadas
+  Análisis de mensaje o correo|Análisis de enlace|Análisis de empresa|Análisis de archivo|Contenido analizado y señales detectadas|Dominios identificados en el contenido|Búsqueda de fuentes iniciada|Fuentes públicas localizadas|Mapa de relaciones generado|Verificación de hechos procesada|Informe generado
+  Analizar contenido|Buscar fuentes públicas|Trazar relaciones|Verificar afirmaciones|Generar informe|Completada|En curso|En espera|Sin resultado|No realizada|Identidad o dominio|Resultado|Evidencia / fuente|Dominio indicado en el encabezado
+  Nombre citado en el mensaje|Afirmación investigada|Comunicación recibida|No se identificaron relaciones empresariales con los datos disponibles.|Vínculo confirmado|Relación probable|Las pruebas revisadas no sustentan ninguna contradicción.|La verificación de hechos está pendiente. Aún no se han comprobado contradicciones.
+  Haz una pausa antes de pulsar, pagar o enviar datos.|Confirma la identidad a través del canal oficial de la entidad.|Comprueba el cobro o la oferta con la entidad responsable.|Indicio de una fuente del propio dominio`,
+  de: `Live-Überwachung|Technisches Abfrageprotokoll|Auszug aus dem Suchergebnis|Wichtigste Widersprüche|Geschäftsbeziehungen|Einstufung der Analyse|Zeitverlauf der Untersuchung|Empfohlene Schritte
+  Nachrichten- oder E-Mail-Analyse|Linkanalyse|Unternehmensanalyse|Dateianalyse|Inhalt analysiert und Signale erkannt|Domains im Inhalt erfasst|Quellensuche gestartet|Öffentliche Quellen gefunden|Beziehungskarte erstellt|Faktenprüfung verarbeitet|Bericht erstellt
+  Inhalt analysieren|Öffentliche Quellen suchen|Beziehungen darstellen|Behauptungen prüfen|Bericht erstellen|Abgeschlossen|Läuft|Wartet|Kein Ergebnis|Nicht ausgeführt|Identität oder Domain|Ergebnis|Beleg / Quelle|Domain in der Kopfzeile
+  In der Nachricht genannter Name|Geprüfte Behauptung|Erhaltene Nachricht|Aus den verfügbaren Daten wurden keine Geschäftsbeziehungen ermittelt.|Bestätigte Beziehung|Wahrscheinliche Beziehung|Die geprüften Belege stützen keine Widersprüche.|Die Faktenprüfung steht aus. Es wurden noch keine Widersprüche bestätigt.
+  Klicke, zahle oder sende Daten erst nach einer Prüfung.|Bestätige die Identität über den offiziellen Kontakt der Organisation.|Prüfe die Forderung oder das Angebot bei der zuständigen Stelle.|Hinweis aus einer Quelle derselben Domain`,
+  hi: `रीयल टाइम निगरानी|खोज का तकनीकी लॉग|खोज परिणाम का अंश|मुख्य विरोधाभास|व्यावसायिक संबंध|विश्लेषण का वर्गीकरण|जाँच की समयरेखा|सुझाए गए कदम
+  संदेश या ईमेल का विश्लेषण|लिंक का विश्लेषण|कंपनी का विश्लेषण|फ़ाइल का विश्लेषण|सामग्री का विश्लेषण और संकेतों की पहचान हुई|सामग्री में डोमेन पहचाने गए|स्रोतों की खोज शुरू हुई|सार्वजनिक स्रोत मिले|संबंधों का नक्शा बना|तथ्य जाँच की गई|रिपोर्ट बनी
+  सामग्री का विश्लेषण|सार्वजनिक स्रोतों की खोज|संबंधों का नक्शा बनाना|दावों की जाँच|रिपोर्ट बनाना|पूरा हुआ|जारी है|प्रतीक्षा में|कोई परिणाम नहीं|नहीं किया गया|पहचान या डोमेन|परिणाम|सबूत / स्रोत|शीर्षक में दिया गया डोमेन
+  संदेश में दिया गया नाम|जाँच के लिए दावा|प्राप्त संदेश|उपलब्ध जानकारी से कोई व्यावसायिक संबंध नहीं मिला।|पुष्ट संबंध|संभावित संबंध|जाँचे गए सबूत किसी विरोधाभास की पुष्टि नहीं करते।|तथ्य जाँच बाकी है। किसी विरोधाभास की अभी पुष्टि नहीं हुई है।
+  क्लिक करने, भुगतान करने या जानकारी भेजने से पहले रुकें।|संस्था के आधिकारिक माध्यम से पहचान की पुष्टि करें।|संबंधित संस्था से भुगतान या ऑफ़र की पुष्टि करें।|उसी डोमेन के स्रोत से मिला संकेत`,
+  'zh-CN': `实时监控|查询技术日志|搜索结果摘录|主要矛盾|企业关系|分析分类|调查时间线|建议操作
+  消息或邮件分析|链接分析|企业分析|文件分析|已分析内容并识别迹象|已识别内容中的域名|已开始搜索来源|已找到公开来源|已生成关系图|已执行事实核查|已生成报告
+  分析内容|搜索公开来源|绘制关系图|核查说法|生成报告|已完成|进行中|等待中|无结果|未执行|身份或域名|结果|证据 / 来源|邮件头显示的域名
+  消息中提到的名称|待核查的说法|收到的通信|现有资料未能识别企业关系。|已确认关系|可能的关系|已审查的证据未能证实矛盾。|事实核查尚未完成，暂无已证实的矛盾。
+  点击、付款或提交信息前请先核实。|通过机构的官方渠道确认身份。|向负责的机构核实账单或优惠。|来自该域名自身来源的线索`,
+};
+for (const [locale, labels] of Object.entries(reportLabels)) {
+  const values = labels.trim().split(/\s*\n\s*|\|/u);
+  if (values.length !== reportFields.length) throw new Error(`Missing report labels for ${locale}`);
+  for (const [index, key] of reportFields.entries()) dictionaries[locale][key] = values[index];
+}
+dictionaries['pt-BR'].relationships = 'Identificação empresarial';
+dictionaries.en.relationships = 'Business identity';
+dictionaries.es.relationships = 'Identificación empresarial';
+dictionaries.de.relationships = 'Unternehmensidentität';
+dictionaries.hi.relationships = 'व्यावसायिक पहचान';
+dictionaries['zh-CN'].relationships = '企业身份';
+const claimPending = {
+  'pt-BR': 'Afirmação da mensagem. A verificação factual está pendente.',
+  en: 'Claim from the message. Fact-checking is pending.',
+  es: 'Afirmación del mensaje. La verificación está pendiente.',
+  de: 'Behauptung aus der Nachricht. Die Faktenprüfung steht aus.',
+  hi: 'संदेश में किया गया दावा। तथ्य जाँच बाकी है।',
+  'zh-CN': '消息中的说法，尚待核查。',
+};
+for (const [locale, label] of Object.entries(claimPending)) dictionaries[locale].claimPending = label;

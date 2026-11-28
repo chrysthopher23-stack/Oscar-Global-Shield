@@ -96,6 +96,36 @@ test('a pasted billing email uses the sender domain rather than a tracking link 
   assert.ok(queries.every(query => query.startsWith('example.org Brasil') && !/tracker|cliente|\*/.test(query)));
 });
 
+test('pressure signals include full readable sentences after redaction', () => {
+  const loss = 'Acesse sua situação gratuitamente e evite consequências futuras.';
+  const urgency = 'Seu CPF [ID] foi associado a uma dívida passível de recuperação imediata.';
+  const input = `${loss} Esta é outra frase.\n${urgency.replace('[ID]', '***.12*.***-34')} Mas ainda dá tempo de negociar.`;
+  const { signals } = examine(input, 'message', 'pt-BR');
+  assert.deepEqual(signals, [{ type: 'loss', excerpt: loss }, { type: 'urgency', excerpt: urgency }]);
+});
+
+test('business map separates a named creditor from a same-domain indication without confirming the sender', async () => {
+  const content = 'De: atendimento@avisos.example.org\nSeu CPF ***.12*.***-34 tem dívida com Lojas Horizonte e Grupo Ipê e pode ser cobrada. Negocie agora.';
+  const queries = [];
+  const run = await completed(startRun('session', input({ locale: 'pt-BR', content, external: true }), {
+    keenable: async (query, signal, excludeDomains = []) => {
+      queries.push(query);
+      return { rows: excludeDomains.length ? [
+        { url: 'https://example.net/reviews', title: 'Parceria com Grupo Ipê', snippet: 'Texto de um site sem vínculo com o remetente.' },
+      ] : [
+        { url: 'https://www.example.org/lojas-horizonte', title: 'Negociação de dívidas com Lojas Horizonte' },
+        { url: 'https://www.example.org/catalogo', title: 'Grupo Ipê', snippet: 'Conheça as categorias. Negocie seus débitos.' },
+      ] };
+    },
+  }));
+  assert.deepEqual(run.relationships.map(({ name, status, citations }) => [name, status, citations]),
+    [['Lojas Horizonte', 'probable', ['S1']], ['Grupo Ipê', 'unconfirmed', []]]);
+  assert.deepEqual(run.observations.claimExcerpts, ['Seu CPF [ID] tem dívida com Lojas Horizonte e Grupo Ipê e pode ser cobrada.']);
+  assert.ok(queries.every(query => !/Horizonte|Ipê|atendimento|\*/.test(query)));
+  const milestones = run.events.filter(event => !event.provider).map(event => event.event);
+  assert.deepEqual(milestones, ['started', 'signals', 'domainsObserved', 'searchStarted', 'sourcesLocated', 'relationshipsMapped', 'reportReady', 'lookupComplete']);
+});
+
 test('the third research route excludes the first provider result origins and accepts other sources', async () => {
   const calls = [];
   const run = await completed(startRun('session', input({ external: true, subject: 'Example' }), {
