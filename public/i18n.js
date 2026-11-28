@@ -212,3 +212,9 @@ const claimPending = {
   'zh-CN': '消息中的说法，尚待核查。',
 };
 for (const [locale, label] of Object.entries(claimPending)) dictionaries[locale].claimPending = label;
+
+const companyMatchLabels = {
+  'pt-BR': 'Empresas correspondentes', en: 'Matching companies', es: 'Empresas coincidentes',
+  de: 'Passende Unternehmen', hi: 'मेल खाने वाली कंपनियाँ', 'zh-CN': '匹配企业',
+};
+for (const [locale, label] of Object.entries(companyMatchLabels)) dictionaries[locale].companyMatches = label;

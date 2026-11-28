@@ -219,7 +219,7 @@ function renderProgress(events, status) {
   $('technical-details').hidden = calls.length === 0;
   technical.replaceChildren();
   const formatCost = new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD', maximumFractionDigits: 6 });
-  const names = { inputTokens: 'tokensIn', outputTokens: 'tokensOut', thinkingTokens: 'thinkingTokens', results: 'evidenceCount', costUsd: 'cost', credits: 'credits', remaining: 'remaining' };
+  const names = { inputTokens: 'tokensIn', outputTokens: 'tokensOut', thinkingTokens: 'thinkingTokens', results: 'evidenceCount', companyMatches: 'companyMatches', costUsd: 'cost', credits: 'credits', remaining: 'remaining' };
   for (const event of calls) {
     const usage = Object.entries(event.usage ?? {}).flatMap(([key, value]) => {
       if (value == null) return [];

@@ -1,4 +1,4 @@
-import { GeminiLimiter, backupModel, primaryModel, redact, safeWebUrl, sourceGroup } from './safety.js';
+import { GeminiLimiter, backupModel, normalizedName, primaryModel, redact, safeWebUrl, sourceGroup } from './safety.js';
 
 class ProviderError extends Error {
   constructor(status) { super('Provider request failed'); this.status = status; }
@@ -74,7 +74,10 @@ export function createProviders(env = process.env) {
             signal, timeout: 28_000, headers: { 'x-goog-api-key': geminiKey }, body: {
               systemInstruction: { parts: [{ text: system }] },
               contents: [{ role: 'user', parts: [{ text: JSON.stringify(input) }] }],
-              generationConfig: { responseMimeType: 'application/json', responseJsonSchema: schema, maxOutputTokens: 4096 },
+              generationConfig: {
+                responseMimeType: 'application/json', responseJsonSchema: schema, maxOutputTokens: 4096,
+                thinkingConfig: { thinkingLevel: 'LOW' },
+              },
             },
           });
           const usage = data.usageMetadata ?? {};
@@ -104,15 +107,22 @@ export function createProviders(env = process.env) {
       } };
     },
     akta: aktaKey ? async (query, signal) => {
-      const url = new URL('https://api.akta.pro/api/v1/company/search');
+      const url = new URL('https://api.akta.pro/api/v1/company/search/');
       url.searchParams.set('query', query);
       const { data } = await request(url, { signal, headers: { 'x-api-key': aktaKey } });
       const records = Array.isArray(data.data) ? data.data : [];
-      return { companies: records.slice(0, 5).flatMap(row => {
+      const queryUrl = safeWebUrl(`https://${query}`);
+      const requestedName = normalizedName(query);
+      const requestedDomain = queryUrl ? sourceGroup(queryUrl) : '';
+      const matches = records.flatMap(row => {
         if (typeof row?.name !== 'string') return [];
-        const url = safeWebUrl(row.website || '');
-        return [{ name: redact(row.name).slice(0, 140), domain: url?.hostname ?? '' }];
-      }), usage: { results: records.length, credits: asNumber(data.credits_consumed) } };
+        const website = typeof row.website === 'string' ? row.website.trim() : '';
+        const companyUrl = safeWebUrl(/^https?:\/\//i.test(website) ? website : `https://${website}`);
+        const matchesIdentity = requestedDomain ? companyUrl && sourceGroup(companyUrl) === requestedDomain :
+          requestedName && ` ${normalizedName(row.name)} `.includes(` ${requestedName} `);
+        return matchesIdentity ? [{ name: redact(row.name).slice(0, 140), domain: companyUrl?.hostname ?? '' }] : [];
+      });
+      return { companies: matches.slice(0, 5), usage: { companyMatches: matches.length, credits: asNumber(data.credits_consumed) } };
     } : null,
     treg: tregKey ? async (query, signal) => {
       const { data, headers } = await request('https://treg.to/call/treg.web.search', {

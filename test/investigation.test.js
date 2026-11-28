@@ -34,6 +34,7 @@ test('rejects hostile URL shapes and strips tracking, identifiers and email addr
   const clean = redact('foo@example.org 012.345.678-91 https://example.org/form?secret=abc#token');
   assert.equal(clean, '[email] [ID] example.org');
   assert.equal(redact('CPF ***.12*.***-34'), 'CPF [ID]');
+  assert.equal(redact(`AQ.${'z'.repeat(48)} wk_${'z'.repeat(32)}`), '[key] [key]');
   const sources = [];
   addSources(sources, { rows: [sourceRow, { ...sourceRow, url: `${sourceRow.url}?tracking=secret` }] }, 'Keenable');
   assert.equal(sources.length, 1);
@@ -142,7 +143,7 @@ test('commercial fact checks keep local evidence and require matching message an
 });
 
 test('business map separates a named creditor from a same-domain indication without confirming the sender', async () => {
-  const content = 'De: atendimento@avisos.example.org\nSeu CPF ***.12*.***-34 tem dívida com Lojas Horizonte e Grupo Ipê e pode ser cobrada. Negocie agora.';
+  const content = 'De: atendimento@avisos.example.org\nSeu CPF ***.12*.***-34 tem dívida com Lojas Horizonte e Grupo Ipê. Existe uma cobrança. Negocie agora.';
   const queries = [];
   const run = await completed(startRun('session', input({ locale: 'pt-BR', content, external: true }), {
     keenable: async (query, signal, excludeDomains = []) => {
@@ -157,7 +158,7 @@ test('business map separates a named creditor from a same-domain indication with
   }));
   assert.deepEqual(run.relationships.map(({ name, status, citations }) => [name, status, citations]),
     [['Lojas Horizonte', 'probable', ['S1']], ['Grupo Ipê', 'unconfirmed', []]]);
-  assert.deepEqual(run.observations.claimExcerpts, ['Seu CPF [ID] tem dívida com Lojas Horizonte e Grupo Ipê e pode ser cobrada.']);
+  assert.deepEqual(run.observations.claimExcerpts, ['Seu CPF [ID] tem dívida com Lojas Horizonte e Grupo Ipê.']);
   assert.ok(queries.every(query => !/Horizonte|Ipê|atendimento|\*/.test(query)));
   const milestones = run.events.filter(event => !event.provider).map(event => event.event);
   assert.deepEqual(milestones, ['started', 'signals', 'domainsObserved', 'searchStarted', 'sourcesLocated', 'relationshipsMapped', 'reportReady', 'lookupComplete']);
@@ -183,7 +184,9 @@ test('Gemini uses the fallback after a transient quota response and records both
   context.mock.method(globalThis, 'fetch', async (url, request) => {
     const model = url.match(/models\/([^:]+):/)[1];
     seen.push(model);
-    assert.deepEqual(JSON.parse(request.body).generationConfig.responseJsonSchema, planSchema);
+    const config = JSON.parse(request.body).generationConfig;
+    assert.deepEqual(config.responseJsonSchema, planSchema);
+    assert.deepEqual(config.thinkingConfig, { thinkingLevel: 'LOW' });
     assert.equal(request.redirect, 'error');
     if (model === primaryModel) return new Response('{}', { status: 429 });
     return Response.json({
@@ -197,6 +200,27 @@ test('Gemini uses the fallback after a transient quota response and records both
   assert.deepEqual(seen, [primaryModel, backupModel]);
   assert.ok(telemetry.some(([event, model]) => event === 'failed' && model === primaryModel));
   assert.deepEqual(result, { organization: 'Example', publicClaim: '' });
+});
+
+test('akta.pro uses the canonical endpoint and filters unrelated name and domain suggestions', async context => {
+  context.mock.method(globalThis, 'fetch', async (value, request) => {
+    const url = new URL(value);
+    assert.equal(url.pathname, '/api/v1/company/search/');
+    assert.ok(['Example', 'example.org'].includes(url.searchParams.get('query')));
+    assert.equal(request.redirect, 'error');
+    return Response.json({ data: [
+      { name: 'Example', website: 'example.org' },
+      { name: 'Example Two', website: 'https://example.net/about' },
+      { name: 'Example Without Public Site', website: 'localhost' },
+      { name: 'Exemplary Name', website: 'unrelated.org' },
+    ], credits_consumed: 1 });
+  });
+  const providers = createProviders({ AKTA_API_KEY: 'test-key' });
+  const result = await providers.akta('Example', AbortSignal.timeout(5000));
+  assert.deepEqual(result.companies.map(company => company.domain), ['example.org', 'example.net', '']);
+  assert.deepEqual(result.usage, { companyMatches: 3, credits: 1 });
+  const domainResult = await providers.akta('example.org', AbortSignal.timeout(5000));
+  assert.deepEqual(domainResult.companies, [{ name: 'Example', domain: 'example.org' }]);
 });
 
 test('stopping a running case aborts in-flight calls and keeps the terminal state', async () => {

@@ -1,4 +1,4 @@
-import { publicSearchTerm, redact, safeWebUrl, sourceGroup } from './safety.js';
+import { normalizedName, publicSearchTerm, redact, safeWebUrl, sourceGroup } from './safety.js';
 
 export const languageNames = Object.freeze({
   'pt-BR': 'português do Brasil', en: 'English', es: 'español', de: 'Deutsch', hi: 'हिन्दी', 'zh-CN': '简体中文',
@@ -122,34 +122,33 @@ export function examine(input, kind, locale = 'pt-BR') {
     return excerpt ? [{ type, excerpt }] : [];
   });
   const message = kind === 'message' || kind === 'file';
-  const claimExcerpts = message ? [...new Set(sentences.filter(sentence => namedCreditors(sentence).length ||
+  const creditorsBySentence = new Map(message ? sentences.map(sentence => [sentence, namedCreditors(sentence)]) : []);
+  const claimExcerpts = message ? [...new Set(sentences.filter(sentence => creditorsBySentence.get(sentence).length ||
     (claimTerms.test(sentence) && claimQualifier.test(sentence))))].slice(0, 4) : [];
   return {
     signals: detected,
     actions: Object.entries(actions).filter(([, regex]) => regex.test(safeText)).map(([type]) => type),
     domains: [...domains].slice(0, 6),
     senderDomain: senderDomain ?? '',
-    companyMentions: message ? namedCreditors(safeText) : [],
+    companyMentions: [...new Set([...creditorsBySentence.values()].flat())].slice(0, 4),
     claimExcerpts,
     commercial: message ? inspectCommercial(sentences, claimExcerpts) : checkCommercial(null, []),
     injected: injectedInstructions.test(safeText),
   };
 }
 
-const nameParts = value => String(value ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().match(/[\p{L}\p{N}]+/gu)?.join(' ') ?? '';
-
 export function mapRelationships(observations, companies, sources) {
   const entries = new Map();
   const origin = observations.senderDomain ? sourceGroup(new URL(`https://${observations.senderDomain}`)) : '';
   for (const name of observations.companyMentions) {
-    const key = nameParts(name);
+    const key = normalizedName(name);
     const citations = sources.filter(source => source.group === origin && [source.title, ...source.excerpt.split(/[.!?。！？]/u)].some(value =>
-      relationshipTerms.test(value) && ` ${nameParts(value)} `.includes(` ${key} `)))
+      relationshipTerms.test(value) && ` ${normalizedName(value)} `.includes(` ${key} `)))
       .slice(0, 3).map(source => source.id);
     entries.set(key, { name, status: citations.length ? 'probable' : 'unconfirmed', mentioned: true, citations });
   }
   for (const { name, domain } of companies) {
-    const key = nameParts(name);
+    const key = normalizedName(name);
     if (!key) continue;
     const existing = entries.get(key);
     entries.set(key, { ...(existing ?? { name, status: 'unconfirmed', mentioned: false, citations: [] }), domain, candidate: true });
