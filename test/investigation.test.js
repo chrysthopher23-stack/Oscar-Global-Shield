@@ -4,7 +4,7 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { checkCommercial, checkFindings, examine, languageNames, makeQueries } from '../src/analysis.js';
 import { cancelRun, startRun, translateFindings, validate } from '../src/investigation.js';
 import { addSources, createProviders, planSchema } from '../src/providers.js';
-import { backupModel, GeminiLimiter, primaryModel, redact, safeWebUrl } from '../src/safety.js';
+import { GeminiLimiter, geminiModels, redact, safeWebUrl } from '../src/safety.js';
 import { dictionaries } from '../public/i18n.js';
 
 const pressureSamples = {
@@ -187,7 +187,7 @@ test('the third research route excludes the first provider result origins and ac
   assert.equal(checkCommercial(null, []).necessity.answer, 'unknown');
 });
 
-test('Gemini uses the fallback after a transient quota response and records both attempts', async context => {
+test('Gemini tries Flash-Lite, Flash and Hydrogen in order after transient errors', async context => {
   const seen = [];
   const telemetry = [];
   context.mock.method(globalThis, 'fetch', async (url, request) => {
@@ -197,7 +197,8 @@ test('Gemini uses the fallback after a transient quota response and records both
     assert.deepEqual(config.responseJsonSchema, planSchema);
     assert.deepEqual(config.thinkingConfig, { thinkingLevel: 'LOW' });
     assert.equal(request.redirect, 'error');
-    if (model === primaryModel) return new Response('{}', { status: 429 });
+    if (model === 'gemini-3.5-flash-lite') return new Response('{}', { status: 429 });
+    if (model === 'gemini-3.8-flash') return new Response('{}', { status: 503 });
     return Response.json({
       usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5 },
       candidates: [{ content: { parts: [{ text: '{"organization":"Example","publicClaim":""}' }] } }],
@@ -206,8 +207,10 @@ test('Gemini uses the fallback after a transient quota response and records both
   const providers = createProviders({ GEMINI_API_KEY: 'local-test-value' });
   const result = await providers.gemini('Return an organization name.', {}, planSchema, new AbortController().signal,
     (event, model) => telemetry.push([event, model]));
-  assert.deepEqual(seen, ['gemini-3.8-flash', 'gemini-4-hydrogen']);
-  assert.ok(telemetry.some(([event, model]) => event === 'failed' && model === primaryModel));
+  assert.deepEqual(seen, ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen']);
+  assert.deepEqual(telemetry.filter(([event]) => event !== 'request'), [
+    ['failed', 'gemini-3.5-flash-lite'], ['failed', 'gemini-3.8-flash'], ['response', 'gemini-4-hydrogen'],
+  ]);
   assert.deepEqual(result, { organization: 'Example', publicClaim: '' });
 });
 
@@ -251,16 +254,52 @@ test('stopping a running case aborts in-flight calls and keeps the terminal stat
   assert.ok(run.progress < 100);
 });
 
-test('same model is limited to five attempts, with its wait cancelled on command', async () => {
+test('Flash-Lite permits fifteen attempts and shares the rolling cap with the other models', async context => {
+  let now = 100_000;
+  context.mock.method(Date, 'now', () => now);
+  const [flashLite, flash, hydrogen] = geminiModels;
+  const limiter = new GeminiLimiter();
+  await Promise.all(Array.from({ length: 15 }, () => limiter.take(flashLite, AbortSignal.timeout(1000))));
+  const controller = new AbortController();
+  let waiting = false;
+  const blocked = limiter.take(flash, controller.signal, () => { waiting = true; });
+  assert.equal(waiting, true);
+  controller.abort();
+  await assert.rejects(blocked, { name: 'AbortError' });
+
+  now += 60_000;
+  await limiter.take(hydrogen, AbortSignal.timeout(1000));
+});
+
+test('Hydrogen is limited to five attempts per rolling minute', async () => {
+  const [flashLite, , hydrogen] = geminiModels;
   const limiter = new GeminiLimiter();
   const controller = new AbortController();
-  await Promise.all(Array.from({ length: 5 }, () => limiter.take(primaryModel, controller.signal)));
+  await Promise.all(Array.from({ length: 5 }, () => limiter.take(hydrogen, AbortSignal.timeout(1000))));
   let waited = false;
-  const blocked = limiter.take(primaryModel, controller.signal, () => { waited = true; });
-  await limiter.take(backupModel, controller.signal);
+  const blocked = limiter.take(hydrogen, controller.signal, () => { waited = true; });
+  await limiter.take(flashLite, AbortSignal.timeout(1000));
   assert.equal(waited, true);
   controller.abort();
   await assert.rejects(blocked, { name: 'AbortError' });
+});
+
+test('Flash requires fifteen seconds between starts even for a separate caller', async context => {
+  let now = 100_000;
+  context.mock.method(Date, 'now', () => now);
+  const [, flash, hydrogen] = geminiModels;
+  const limiter = new GeminiLimiter();
+  await limiter.take(flash, AbortSignal.timeout(1000));
+  now += 14_999;
+  const controller = new AbortController();
+  let waiting = false;
+  const blocked = limiter.take(flash, controller.signal, () => { waiting = true; });
+  assert.equal(waiting, true);
+  controller.abort();
+  await assert.rejects(blocked, { name: 'AbortError' });
+  await limiter.take(hydrogen, AbortSignal.timeout(1000));
+  now += 1;
+  await limiter.take(flash, AbortSignal.timeout(1000));
 });
 
 test('translating a report preserves statuses and evidence IDs and deduplicates simultaneous requests', async () => {

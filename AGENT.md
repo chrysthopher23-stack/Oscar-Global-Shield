@@ -15,8 +15,9 @@ Soteria investiga comunicações potencialmente enganosas. O fluxo separa sinais
 
 | Componente | Uso | Evidência desta versão |
 | --- | --- | --- |
-| Gemini 3.8 Flash | Modelo principal para planejamento, verificação factual e tradução de conclusões | Usa `GEMINI_API_KEY`. |
-| Gemini 4 Hydrogen | Reserva em caso de falha transitória ou de cota do Flash | Planejamento e verificação factual validados pela API. |
+| Gemini 3.5 Flash-Lite | Modelo principal para planejamento, verificação factual e tradução de conclusões | Chamadas de planejamento e verificação factual validadas pela API. Usa `GEMINI_API_KEY`. |
+| Gemini 3.8 Flash | Primeira reserva em caso de falha transitória ou de cota do modelo principal | Intervalo mínimo de 15 segundos entre chamadas. |
+| Gemini 4 Hydrogen | Segunda reserva após falha transitória ou de cota do 3.8 Flash | Planejamento e verificação factual validados pela API. |
 | Keenable | Pesquisa e trechos de fontes públicas | Consulta sem chave exercitada ponta a ponta. |
 | akta.pro | Busca de empresas por nome ou domínio | Consulta autenticada validada. A interface exibe as candidatas compatíveis com a busca e informa a quantidade no registro técnico. |
 | Treg | Pesquisa de contingência com teto de custo zero por chamada | Adaptador preparado. Validação de conta e da disponibilidade de uma rota grátis pendente. |

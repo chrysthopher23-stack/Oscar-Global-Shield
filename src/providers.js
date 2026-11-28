@@ -1,4 +1,4 @@
-import { GeminiLimiter, backupModel, normalizedName, primaryModel, redact, safeWebUrl, sourceGroup } from './safety.js';
+import { GeminiLimiter, geminiModels, normalizedName, redact, safeWebUrl, sourceGroup } from './safety.js';
 
 class ProviderError extends Error {
   constructor(status) { super('Provider request failed'); this.status = status; }
@@ -66,7 +66,7 @@ export function createProviders(env = process.env) {
       Solari: solariKey ? 'connectionOnly' : 'unconfigured',
     },
     gemini: geminiKey ? async (system, input, schema, signal, record) => {
-      for (const model of [primaryModel, backupModel]) {
+      for (const model of geminiModels) {
         await limiter.take(model, signal, () => record('quota', model));
         record('request', model);
         try {
@@ -91,7 +91,7 @@ export function createProviders(env = process.env) {
         } catch (error) {
           signal.throwIfAborted();
           record('failed', model, { status: error.status ?? null });
-          if (model === backupModel || (error.status && error.status !== 429 && error.status < 500)) throw error;
+          if (model === geminiModels.at(-1) || (error.status && error.status !== 429 && error.status < 500)) throw error;
         }
       }
     } : null,

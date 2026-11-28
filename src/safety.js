@@ -1,8 +1,8 @@
 import { isIP } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
 
-export const primaryModel = 'gemini-3.8-flash';
-export const backupModel = 'gemini-4-hydrogen';
+export const geminiModels = Object.freeze(['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen']);
+const [flashLite, flash] = geminiModels;
 
 export class GeminiLimiter {
   #attempts = [];
@@ -14,9 +14,11 @@ export class GeminiLimiter {
       const now = Date.now();
       this.#attempts = this.#attempts.filter(attempt => now - attempt.at < 60_000);
       const own = this.#attempts.filter(attempt => attempt.model === model);
+      const modelLimit = model === flashLite ? 15 : 5;
       const unlock = Math.max(
         this.#attempts.length >= 15 ? this.#attempts[0].at + 60_000 : now,
-        own.length >= 5 ? own[0].at + 60_000 : now,
+        own.length >= modelLimit ? own[0].at + 60_000 : now,
+        model === flash && own.length ? own.at(-1).at + 15_000 : now,
       );
       if (unlock === now) {
         this.#attempts.push({ model, at: now });
