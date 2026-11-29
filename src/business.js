@@ -43,7 +43,7 @@ export function getBusinessContacts(result, sources, siteHost, findings, publish
     (host === trustedGroup || publisher) && entry.group === trustedGroup));
   const reported = Array.isArray(result?.contacts) ? result.contacts.slice(0, 24) : [];
   const candidates = [...reported, ...eligibleSources.flatMap(publishedChannels)];
-  const seen = new Set();
+  const seen = new Map();
   for (const row of candidates) {
     const { kind, value, quote, label, sourceId } = row ?? {};
     const source = eligibleSources.find(entry => entry.id === sourceId);
@@ -56,9 +56,14 @@ export function getBusinessContacts(result, sources, siteHost, findings, publish
     if (kind === 'businessRegistration' && (!registrationContext.test(quote) || !/^(?:[\d./-]{10,18}|[A-Z]{0,4}\d{5,18})$/i.test(value))) continue;
     const key = `${kind}:${kind === 'businessPhone' || kind === 'businessRegistration' ? value.replace(/[^\p{L}\p{N}]/gu, '') : normalize(value)}`;
     const publishedLabel = typeof label === 'string' && label.trim().length <= 65 && normalize(quote).includes(normalize(label)) ? redact(label.trim()) : '';
-    if (seen.has(key)) continue;
-    seen.add(key);
-    contacts.push({ kind, value, sourceId, ...(publishedLabel ? { label: publishedLabel } : {}) });
+    const existing = seen.get(key);
+    const contact = { kind, value, sourceId, ...(publishedLabel ? { label: publishedLabel } : {}) };
+    if (existing !== undefined) {
+      if (!contacts[existing].label && publishedLabel) contacts[existing] = contact;
+      continue;
+    }
+    seen.set(key, contacts.length);
+    contacts.push(contact);
     if (contacts.length >= 24) break;
   }
   return contacts;

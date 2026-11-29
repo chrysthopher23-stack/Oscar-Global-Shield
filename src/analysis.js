@@ -266,7 +266,7 @@ export function siteEvidenceSources(sources, host) {
     .map(({ source }) => source);
 }
 
-export function checkFindings(result, sources, siteHost = '') {
+export function checkFindings(result, sources, siteHost = '', publicRules = new Set()) {
   const byId = new Map(sources.map(source => [source.id, source]));
   if (!Array.isArray(result?.findings)) return [];
   const siteGroup = siteHost && sourceGroup(new URL(`https://${siteHost}`));
@@ -277,6 +277,9 @@ export function checkFindings(result, sources, siteHost = '') {
       const namesExactHost = typeof row.supportQuote === 'string' && mentionsHost(row.supportQuote, siteHost);
       const primary = ['company', 'authority'].includes(row.siteAuthority);
       citations = citations.filter(id => primary && namesExactHost && byId.get(id).group !== siteGroup);
+    }
+    if (publicRules.has(row.checkId)) {
+      citations = citations.filter(id => /\.(?:gov|(?:gov|gouv|go|leg)\.[a-z]{2})$/iu.test(byId.get(id).domain));
     }
     const status = citations.length && validFindings.has(row.status) ? row.status : 'unconfirmed';
     const explanation = status !== row.status ? '' : redact(row.explanation).slice(0, 480);

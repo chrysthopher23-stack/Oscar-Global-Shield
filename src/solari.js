@@ -38,7 +38,7 @@ export async function readPublicSource(url, signal, token, request, connect = co
     if (final?.origin !== target.origin) throw new Error('Unexpected source redirect');
     const content = await page.evaluate(() => document.body?.innerText?.slice(0, 32_000) ?? '');
     bounded.throwIfAborted();
-    return { rows: [{ url: final.href, content }], usage: { results: content ? 1 : 0 } };
+    return { rows: [{ requested_url: target.href, url: final.href, content }], usage: { results: content ? 1 : 0 } };
   } finally {
     try { await browser?.disconnect(); }
     finally {

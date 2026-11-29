@@ -37,7 +37,7 @@ O tema inicial é claro. Use o seletor de sol e lua na barra superior para alter
 
 ## Segurança e rastreabilidade
 
-O servidor restringe as consultas a integrações de leitura, acompanha o andamento e permite interromper a investigação. O checklist mostra quais etapas foram concluídas e onde faltaram evidências. A linha do tempo mostra os horários das etapas e o registro técnico inclui o consumo informado pelos provedores. Em **Baixar auditoria**, o relatório está disponível em PDF, Word (`.docx`) e Markdown (`.md`). O histórico conserva os relatórios por 30 dias por padrão e pode ser reaberto no mesmo navegador após reiniciar o servidor. Veja a [arquitetura da Soteria](AGENT.md) e os [controles e limites](SAFETY.md).
+O servidor restringe as consultas a integrações de leitura, acompanha o andamento e permite interromper a investigação. A Soteria compara as evidências obtidas com os dados relevantes para o caso e direciona as buscas complementares às lacunas. A linha do tempo mostra os horários das etapas e o registro técnico inclui o consumo informado pelos provedores. Em **Baixar auditoria**, o relatório está disponível em PDF, Word (`.docx`) e Markdown (`.md`). O histórico conserva os relatórios por 30 dias por padrão e pode ser reaberto no mesmo navegador após reiniciar o servidor. Veja a [arquitetura da Soteria](AGENT.md) e os [controles e limites](SAFETY.md).
 
 ## Estado do projeto e execução
 

@@ -282,14 +282,7 @@ progress { width: clamp(120px, 15vw, 230px); height: 14px; accent-color: var(--c
 ol, .report-list { padding: 0; margin: 10px 0 0; list-style: none; }
 ol li, .report-list li { padding: 9px 0; overflow-wrap: anywhere; border-bottom: 1px solid #2c363d; font-size: .85rem; }
 ol li .muted, .report-list .muted { display: block; margin-top: 2px; font-size: .78rem; }
-.stage-list, .timeline-list, .citation-list { margin: 0; }
-.stage-list .stage { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; align-items: baseline; padding: 7px 0; font-size: .87rem; }
-.stage::before { content: '○'; font-weight: 800; color: var(--muted); }
-.stage[data-state="stageDone"]::before { content: '✓'; color: var(--green); }
-.stage[data-state="stageActive"]::before { content: '●'; color: var(--cyan); }
-.stage[data-state="stagePartial"]::before { content: '–'; color: var(--gold); }
-.stage small { text-align: end; font-size: .76rem; color: var(--muted); }
-.stage[data-state="stageDone"] small { color: var(--green); }
+.timeline-list, .citation-list { margin: 0; }
 #technical-details { margin-top: 8px; }
 #technical-details ol { max-height: 230px; overflow: auto; }
 .timeline-list li { position: relative; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px; padding: 5px 0 10px 17px; border: 0; font-size: clamp(.86rem, 1.1vw, .98rem); }

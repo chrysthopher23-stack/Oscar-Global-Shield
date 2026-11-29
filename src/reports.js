@@ -58,8 +58,6 @@ function makeReport(run, locale) {
     section('sources', run.sources.length ? run.sources.map(source => line(link(source), ` · ${source.domain} · ${source.provider}`)) : [line(t('noSources'))]),
     section('timelineReport', timeline.map(({ at, event }) => line(`${date(at)} · ${t(milestones[event])}`))),
   ];
-  if (run.checklist?.length) sections.push(section('checklist', run.checklist.map(({label, state, count}) =>
-    line([t(label), t(state === 'stagePartial' ? 'checklistPartial' : state), count].filter(Boolean).join(' · ')))));
   if (calls.length) sections.push(section('technical', calls.map(({ at, event, provider, usage }) =>
     line([date(at), t(event), provider, ...formatUsage(usage, locale)].join(' · ')))));
   return {

@@ -40,7 +40,7 @@ export const planSchema = {
     organization: string, publicClaim: string, counterparties: { type: 'array', items: string, maxItems: 4 },
     primaryQuery: string, publisherDomain: string,
     checks: { type: 'array', maxItems: 8, items: {
-      type: 'object', properties: { passageId: string, claim: string, query: string }, required: ['claim', 'query'],
+      type: 'object', properties: { passageId: string, claim: string, query: string, publicRule: { type: 'boolean' } }, required: ['claim', 'query'],
     } },
   }, required: ['organization', 'publicClaim', 'counterparties', 'checks', 'primaryQuery', 'publisherDomain'],
 };
@@ -188,12 +188,12 @@ function asNumber(value) {
   return value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) ? Number(value) : null;
 }
 
-export function addSources(existing, result, provider, contactGroup, limit = contactGroup ? 14 : 10) {
+export function addSources(existing, result, provider, contactGroup, limit = contactGroup ? 14 : 10, perGroup = limit > 14 ? 5 : 3) {
   for (const item of result.rows) {
     const url = safeWebUrl(item?.url);
     if (!url || existing.length >= limit || existing.some(source => source.url === url.href)) continue;
     const group = sourceGroup(url);
-    if (existing.filter(source => source.group === group).length >= (limit > 14 ? 5 : 3)) continue;
+    if (existing.filter(source => source.group === group).length >= perGroup) continue;
     const title = typeof item.title === 'string' ? redact(item.title).slice(0, 180) : url.hostname;
     const excerpt = item.snippet ?? item.description;
     const text = typeof excerpt === 'string' ? excerpt.replace(/\*{0,2}\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)\*{0,2}/giu,

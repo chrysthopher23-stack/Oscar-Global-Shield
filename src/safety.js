@@ -60,6 +60,8 @@ export function redact(text) {
 
 export function sourceGroup(url) {
   const parts = url.hostname.replace(/^www\./, '').split('.');
+  // Some public portals use www directly under the government suffix. Retain the actual host.
+  if (url.hostname.startsWith('www.') && /^(?:gov|gouv|go|leg)\.[a-z]{2}$/u.test(parts.join('.'))) return url.hostname;
   const national = parts.length >= 3 && ['co', 'com', 'gov', 'org', 'ac', 'net', 'edu'].includes(parts.at(-2)) && parts.at(-1).length === 2;
   return parts.slice(national ? -3 : -2).join('.');
 }

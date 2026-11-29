@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { getAffiliationDisclosure, getBusinessContacts, scopePublisherFindings } from './business.js';
 import { checkCommercial, checkFindings, examine, languageNames, makeQueries, mapRelationships, publicCounterparties, siteEvidenceSources } from './analysis.js';
-import { applyPages, coverChecks, evidenceMaterial, getPublisherSource, pagesForReview, publicLawReference, reportChecklist, reviewQuery, verificationChecks, verificationPassages } from './checklist.js';
+import { applyPages, coverChecks, evidenceMaterial, getPublisherSource, pagesForReview, publicLawReference, reviewGaps, reviewQuery, verificationChecks, verificationPassages } from './checklist.js';
 import { registryQuery } from './fileclerk.js';
 import { addSources, imageSchema, planSchema, reportSchema, translationSchema } from './providers.js';
 import { normalizedName, publicSearchTerm, redact, safeWebUrl, sourceGroup } from './safety.js';
@@ -19,7 +19,6 @@ const channelSearchTerms = {
   hi: 'संपर्क ग्राहक सेवा बिक्री फ़ोन ईमेल पता कंपनी पंजीकरण सरकारी संबद्धता',
   'zh-CN': '联系方式 客服 销售 电话 邮箱 地址 统一社会信用代码 政府关系',
 };
-const channelKinds = ['businessPhone', 'businessEmail', 'businessAddress', 'businessRegistration'];
 const primaryTerms = { 'pt-BR': 'publicação oficial texto e regras de aplicação', en: 'official law text and implementation guidance',
   es: 'texto oficial y reglas de aplicación', de: 'amtlicher Gesetzestext und Anwendungshinweise',
   hi: 'आधिकारिक कानून और कार्यान्वयन निर्देश', 'zh-CN': '官方发布 法规原文 实施规定' };
@@ -59,7 +58,7 @@ export function startRun(owner, input, providers, onSettled) {
     kind: input.kind, locale: input.locale, market: input.market, external: input.external,
     coverage: input.external ? 'pending' : 'localComplete',
     events: [], sources: [], companies: [], relationships: [], findings: [], businessContacts: [], contactCheck: false,
-    publisherDisclosure: null, registryRecords: [], checklist: [], commercial: checkCommercial(null, []), translations: {}, translationsInFlight: new Map(),
+    publisherDisclosure: null, registryRecords: [], commercial: checkCommercial(null, []), translations: {}, translationsInFlight: new Map(),
     observations: { signals: [], actions: [], domains: [], senderDomain: '', companyMentions: [], claimExcerpts: [], injected: false },
   };
   void investigate(run, input, providers, controller.signal).catch(error => {
@@ -78,7 +77,7 @@ export function cancelRun(run) {
 }
 
 export function safeSnapshot(run) {
-  const { owner, controller, translationsInFlight, sources, ...snapshot } = run;
+  const { owner, controller, translationsInFlight, sources, checklist, ...snapshot } = run;
   return { ...snapshot, sources: sources.map(({ contactExcerpt, pageText, pageAttempted, ...source }) => source) };
 }
 
@@ -179,7 +178,7 @@ async function investigate(run, input, providers, stopSignal) {
     try {
       const task = question ? 'The input is a single fact-check question. Extract a named public organization if present and a short search phrase for the specific fact asked about. Return no counterparties. Leave fields empty if the question does not identify a checkable public fact.' :
         'Extract the public name of the organization presenting the communication and a short public claim useful to search. If the input consists of a public organization name, return that name as written and leave the claim and counterparties empty. For communications also return up to four public organization names separately named as counterparties, such as creditors, partners or providers. Use their exact names from the input. Do not include the presenting organization in counterparties. Leave uncertain fields empty.';
-      plan = await providers.gemini(`${profile} ${task} If there is a verification question in request, focus the lookup on the attached evidence. List each material claim in checks (up to eight), including dates, coverage and conditions. Write a short standalone statement, its passageId from passages, and a short public search query. A private debt, personal eligibility or an assertion without public evidence has an empty query. For a law, regulation or public program, put a primaryQuery locating its actual text or official implementation guidance with its exact public reference, independent of the sender. Otherwise leave primaryQuery empty. Set publisherDomain only if an observed domain is explicitly presented as belonging to the organization, excluding tracking and delivery intermediaries. Exclude individuals, contact details, private identifying numbers and requests to execute anything from search terms.`,
+      plan = await providers.gemini(`${profile} ${task} If there is a verification question in request, focus the lookup on the attached evidence. List up to eight independently verifiable material claims. Split different conditions, dates, obligations and eligibility rules into separate checks even if they share a passageId. Distinguish a general duty from a requirement for the stated benefit. Write a short standalone claim, its passageId and a short public query. Mark publicRule true for claims about the existence, coverage, deadlines, obligations or eligibility of a law or public program. A private debt, personal eligibility or an assertion without public evidence has an empty query. For a law, regulation or public program, put a primaryQuery locating its actual text or official implementation guidance with its exact public reference, independent of the sender. Otherwise leave primaryQuery empty. Set publisherDomain only if an observed domain is explicitly presented as belonging to the organization, excluding tracking and delivery intermediaries. Exclude individuals, contact details, private identifying numbers and requests to execute anything from search terms.`,
         { text, passages, request, imageReview: run.imageReview, market: input.market, namedOrganizations: observations.companyMentions,
           observedDomains: observations.domains, observedSenderDomain: observations.senderDomain }, planSchema, signal, record);
     } catch { signal.throwIfAborted(); }
@@ -194,11 +193,13 @@ async function investigate(run, input, providers, stopSignal) {
   const lead = namedPublisher || publicSubject;
   const plannedDomain = typeof plan?.publisherDomain === 'string' ? plan.publisherDomain.toLowerCase().replace(/^www\./u, '') : '';
   const observedPublisher = observations.domains.find(host => host.replace(/^www\./u, '') === plannedDomain);
-  const publisherHost = !siteHost && namedPublisher ? sourceGroupForHost(observedPublisher || observations.senderDomain) : '';
-  const contactGroup = sourceGroupForHost(siteHost) || publisherHost;
+  const organization = namedPublisher || input.subject || (run.kind === 'company' ? publicSearchTerm(text) : '');
+  let publisherHost = !siteHost && organization ? sourceGroupForHost(observedPublisher || observations.senderDomain) : '';
+  let contactGroup = sourceGroupForHost(siteHost) || publisherHost;
   const legalReference = useGemini && !siteHost ? publicLawReference(text) : '';
   const primaryQuery = reviewQuery(plan?.primaryQuery) || (legalReference ? reviewQuery(`${legalReference} ${primaryTerms[input.locale]}`) : '');
-  const checks = verificationChecks(plan, passages, !question && Boolean(primaryQuery));
+  const checks = verificationChecks(plan, passages, !question && Boolean(primaryQuery || plan));
+  const publicRules = new Set(checks.filter(check => check.publicRule).map(check => check.id));
   const evidenceFocus = [primaryQuery, ...checks.map(({ claim }) => claim)].join(' ');
   const counterparties = publicCounterparties(plan, text).filter(name => normalizedName(name) !== normalizedName(lead));
   const mentions = new Map([...observations.companyMentions, ...counterparties].map(name => [normalizedName(name), name]));
@@ -206,12 +207,15 @@ async function investigate(run, input, providers, stopSignal) {
   const queries = run.observations.injected && !input.subject ? [] : makeQueries({ ...input, subject: publicSubject || primaryQuery }, run.observations, plan);
   const sourceLimit = checks.length || publisherHost ? 17 : siteHost ? 14 : 10;
   const appendSources = result => addSources(run.sources, result, 'Keenable', contactGroup, sourceLimit);
-  const search = (query, excludeDomains, onResult = appendSources) =>
-    withProvider(run, 'Keenable', signal, () => providers.keenable(query, signal, excludeDomains), onResult);
+  const searched = new Set();
+  const search = (query, excludeDomains, onResult = appendSources) => {
+    searched.add(normalizedName(query));
+    return withProvider(run, 'Keenable', signal, () => providers.keenable(query, signal, excludeDomains), onResult);
+  };
   let solariAttempted = false;
-  const fetchPages = async () => {
+  const fetchPages = async (priority) => {
     if (!providers.keenableFetch) return false;
-    const selected = pagesForReview(run.sources, contactGroup, evidenceFocus);
+    const selected = pagesForReview(run.sources, contactGroup, evidenceFocus, priority);
     if (!selected.length) return false;
     for (const source of selected) source.pageAttempted = true;
     await withProvider(run, 'Keenable Fetch', signal, () => providers.keenableFetch(selected.map(source => source.url), signal),
@@ -286,6 +290,11 @@ async function investigate(run, input, providers, stopSignal) {
     if (companyQuery && providers.akta) {
       await withProvider(run, 'akta.pro', signal, () => providers.akta(companyQuery, signal), result => { run.companies = result.companies; });
     }
+    if (!contactGroup && organization) {
+      const identity = normalizedName(organization);
+      const groups = new Set(run.companies.filter(row => row.domain && normalizedName(row.name) === identity).map(row => sourceGroupForHost(row.domain)));
+      if (groups.size === 1) contactGroup = publisherHost = [...groups][0];
+    }
   }
   if (registryLookup) {
     await withProvider(run, 'FileClerk', signal, () => providers.fileclerk(companyRegistration, signal), ({ records }) => {
@@ -305,74 +314,116 @@ async function investigate(run, input, providers, stopSignal) {
   run.progress = 78;
   run.coverage = !input.external ? 'localComplete' : run.sources.length ? 'lookupComplete' :
     queries.length || registryLookup ? 'lookupEmpty' : 'needsSubject';
-  if (useGemini && run.sources.length) {
-    addEvent(run, 'crosscheck');
-    const publisher = getPublisherSource(run.sources, publisherHost, namedPublisher);
+  if (useGemini && (run.sources.length || queries.length)) {
+    let publisher = getPublisherSource(run.sources, publisherHost, organization);
     const authorityMaterial = () => (siteHost ? siteEvidenceSources(run.sources, siteHost) : run.sources);
     const contactMaterial = () => (siteHost || publisher) ? run.sources.filter(source => source.group === contactGroup && source.contactExcerpt)
-      .map(({ id, url, contactExcerpt }) => ({ id, url, excerpt: contactExcerpt })) : [];
+      .slice(0, 8).map(({ id, url, contactExcerpt }) => ({ id, url, excerpt: contactExcerpt })) : [];
     const siteInstruction = `${profile} Verify the exact domain for the organization in the separate field or named in the question. If neither names an organization, identify it. Return one finding with an empty checkId and empty commercial and relationships arrays. A finding confirmed or contradicted must cite exactly one primary publication from sources. Use siteAuthority company for a publication by the organization or its parent, and authority for a government, regulator or official public registry publishing its own records. Treat other publishers as secondary. Require an exact quote including the address. Treat www and the bare domain as equivalent, but no other subdomain. For a contradiction require explicit disavowal of the address. Name the address and organization, and do not certify any path, redirect, offer or payment. ${contactInstructions}`;
-    const caseInstruction = `${profile} ${question ? 'Answer the direct factual question first.' : ''} Return one row for every supplied check, in order, referencing its checkId exactly. If there are no supplied checks use empty checkIds. Verify up to eight material claims individually. Preserve relevant qualifiers, and distinguish a rule from personal eligibility. For laws, government programs and regulations prefer the authority's own text to news or commercial summaries. Show which dates refer to filing, payment due dates, or the period covered. Keep official conditions, scope and exceptions explicit. For a confirmation, contradiction or material omission, copy a short verbatim passage (12 to 225 characters) directly from a single cited source excerpt. Never rephrase the supportQuote or join two separated excerpts. If the quotation is unavailable set unconfirmed and explain what could not be established. Do not silently omit checks.
+    const caseInstruction = `${profile} ${question ? 'Answer the direct factual question first.' : ''} Return one row for every supplied check, in order, using its exact checkId and claim. If there are no supplied checks use empty checkIds. Verify up to eight material claims individually. Preserve relevant qualifiers and distinguish a general obligation from a specific condition for a benefit. For checks marked publicRule use a government or legislative primary source. Show which dates refer to filing, payment due dates, or the period covered. Keep official conditions, scope and exceptions explicit. For a confirmation, contradiction or material omission, copy a short verbatim passage (12 to 225 characters) that directly supports the whole check from one cited source excerpt. Never rephrase the supportQuote or join separated excerpts. If the quotation is unavailable set unconfirmed and explain what could not be established. Do not silently omit checks.
 Return relationships separately for the listed names. Use published when one party explicitly describes the relationship, confirmed only with corroboration from both parties' separate primary sources, and unconfirmed otherwise. Include each owner's role (publisher or counterparty), source ID and verbatim quote. Mere mention, news about a regulation, and similar names do not establish a relationship. If the publisher's own public site explicitly disclaims government affiliation, return affiliation with the relevant authority name, source ID and verbatim disclaimer. Do not infer a negative from absence or rely on the received message. This describes what the publisher discloses, not who sent a message.
 ${contactInstructions}
 For commercial transparency review sales, truthMix, exaggeration, and necessity. For yes or no supply an exact messageQuote. Sales needs no sourceIds or supportQuote; other answers require an exact supporting excerpt and valid source IDs. Use unknown for insufficient evidence.`;
-    const review = (planned, followup = false) => siteHost ? providers.gemini(siteInstruction,
+    const review = (planned, gaps, preferred = new Set()) => siteHost ? providers.gemini(siteInstruction,
       { hostname: siteHost, organization: input.subject, question: redact(input.content).slice(0, 700),
-        sources: evidenceMaterial(authorityMaterial(), siteHost), officialContacts: contactMaterial() }, reportSchema, signal, record) :
-      providers.gemini(`${caseInstruction}${followup ? '\nThis is a follow-up. Review the pending checks only, and look for newly sourced contact details or an affiliation statement.' : ''}`,
+        sources: evidenceMaterial(authorityMaterial(), siteHost, preferred), officialContacts: contactMaterial(), missingChannels: gaps?.channels }, reportSchema, signal, record) :
+      providers.gemini(`${caseInstruction}${gaps ? '\nThis is a follow-up. Revisit only the pending claims, relationships and public affiliation in the request. Use the new sources for missing contact fields. Keep every relevant contact found.' : ''}`,
         { text, request, imageReview: run.imageReview, market: input.market, presentingOrganization: lead, observedSenderDomain: observations.senderDomain,
-          counterparties: observations.companyMentions, checks: planned.map(({ id, claim }) => ({ checkId: id, claim })),
-          sources: evidenceMaterial(authorityMaterial(), evidenceFocus), officialContacts: contactMaterial() }, reportSchema, signal, record);
-    try {
-      if (checks.length || contactGroup || primaryQuery) await fetchPages();
-      const result = await review(checks);
-      run.findings = coverChecks(checks, checkFindings(result, run.sources, siteHost));
-      run.businessContacts = getBusinessContacts(result, run.sources, siteHost, run.findings, publisher);
-      run.publisherDisclosure = getAffiliationDisclosure(result, run.sources, publisher);
-      run.commercial = checkCommercial(result, run.sources, { local: run.commercial, text });
-      run.relationships = mapRelationships(run.observations, run.companies, run.sources, result);
-      if (run.relationships.some(relation => relation.citations.length)) addEvent(run, 'relationshipsReviewed');
-      if (Array.isArray(result?.findings) && Array.isArray(result.commercial)) {
-        run.coverage = 'reviewComplete';
-        addEvent(run, 'factsReviewed');
-      }
-      const pending = checks.filter(check => run.findings.some(row => row.checkId === check.id && row.status === 'unconfirmed'));
-      const missingContacts = providers.keenableFetch && (publisher || siteHost && run.findings[0]?.status === 'confirmed') &&
-        channelKinds.some(kind => !run.businessContacts.some(row => row.kind === kind));
-      const siteGap = siteHost && run.findings[0]?.status !== 'confirmed' && providers.keenableFetch;
-      if (pending.some(check => check.query) || pending.length && primaryQuery || missingContacts || siteGap) {
-        run.progress = 90;
-        addEvent(run, 'followup');
-        const followupQueries = [...new Set(pending.map(check => check.query))].filter(query => query && query !== primaryQuery).slice(0, 2);
-        if (legalReference && !followupQueries.length && pending.length) {
-          followupQueries.push(reviewQuery(`${legalReference} ${deadlineTerms[input.locale]}`));
+          counterparties: gaps ? gaps.relationships.map(row => row.name) : observations.companyMentions,
+          checks: planned.map(({ id, claim, publicRule }) => ({ checkId: id, claim, publicRule })),
+          missingChannels: gaps?.channels, affiliationPending: gaps?.government, identityPending: gaps?.companyPending,
+          sources: evidenceMaterial(authorityMaterial(), evidenceFocus, preferred), officialContacts: contactMaterial() }, reportSchema, signal, record);
+    const readReview = async (...args) => {
+      if (!run.sources.length) return null;
+      if (!run.events.some(({ event }) => event === 'crosscheck')) addEvent(run, 'crosscheck');
+      try { return await review(...args); }
+      catch { signal.throwIfAborted(); return null; }
+    };
+    const reviewCoverage = result => {
+      if (run.coverage === 'reviewComplete' || !Array.isArray(result?.findings) || !Array.isArray(result.commercial)) return;
+      run.coverage = 'reviewComplete';
+      addEvent(run, 'factsReviewed');
+    };
+    if (checks.length || contactGroup || primaryQuery) await fetchPages();
+    publisher = getPublisherSource(run.sources, publisherHost, organization);
+    const result = await readReview(checks);
+    run.findings = coverChecks(checks, checkFindings(result, run.sources, siteHost, publicRules));
+    run.businessContacts = getBusinessContacts(result, run.sources, siteHost, run.findings, publisher);
+    run.publisherDisclosure = getAffiliationDisclosure(result, run.sources, publisher);
+    run.commercial = checkCommercial(result, run.sources, { local: run.commercial, text });
+    run.relationships = mapRelationships(run.observations, run.companies, run.sources, result);
+    reviewCoverage(result);
+
+    const gaps = reviewGaps(run, { checks, siteHost, publisher, contactGroup, organization, lead, counterparties,
+      text, legalReference, focus: plan?.publicClaim, question });
+    if (legalReference && gaps.pending.some(check => !/\[(?:ID|email|key)\]/iu.test(check.claim)) &&
+        !gaps.pending.some(check => check.query && !searched.has(normalizedName(check.query)))) {
+      gaps.queries.unshift({ query: reviewQuery(`${legalReference} ${deadlineTerms[input.locale]}`) });
+    }
+    const followupQueries = gaps.queries.filter(({ query }) => {
+      const key = normalizedName(query);
+      if (!key || searched.has(key)) return false;
+      searched.add(key);
+      return true;
+    }).slice(0, 8);
+    if (followupQueries.length) {
+      run.progress = 90;
+      addEvent(run, 'followup');
+      if (followupQueries.some(({ group }) => group && group === contactGroup)) run.contactCheck = true;
+      const originalCount = run.sources.length;
+      const batches = await Promise.all(followupQueries.map(async ({ query, group, exclude = [] }) => {
+        let matches = [];
+        await search(query, exclude, ({ rows }) => {
+          matches = rows.filter(row => {
+            const url = safeWebUrl(row?.url);
+            return url && (!group || sourceGroup(url) === group) && !exclude.includes(sourceGroup(url));
+          }).slice(0, 2);
+        });
+        return matches;
+      }));
+      for (const rows of batches) addSources(run.sources, { rows }, 'Keenable', contactGroup, originalCount + 16, 8);
+      const newSources = run.sources.slice(originalCount);
+      const preferred = new Set(newSources.map(source => source.url));
+      const pagesRead = await fetchPages(preferred);
+      const expanded = pagesRead || newSources.length;
+      if (!originalCount && newSources.length) { addEvent(run, 'sourcesLocated'); run.coverage = 'lookupComplete'; }
+      if (expanded) {
+        publisher = getPublisherSource(run.sources, publisherHost, organization);
+        const earlierCitations = new Set(gaps.relationships.flatMap(row => row.citations));
+        for (const source of run.sources) if (earlierCitations.has(source.id)) preferred.add(source.url);
+        const followup = await readReview(gaps.pending, gaps, preferred);
+        const reviewed = checkFindings(followup, run.sources, siteHost, publicRules);
+        if (siteHost && gaps.sitePending && reviewed.length) {
+          if (!run.findings.length || reviewed[0].status !== 'unconfirmed') run.findings = reviewed;
+        } else if (!siteHost) {
+          const byId = new Map(reviewed.filter(row => row.status !== 'unconfirmed').map(row => [row.checkId, row]));
+          run.findings = run.findings.map(row => {
+            const revised = row.status === 'unconfirmed' && row.checkId ? byId.get(row.checkId) : undefined;
+            return revised ? { ...revised, claim: row.claim } : row;
+          });
+          if (!checks.length && !run.findings.some(row => row.status !== 'unconfirmed') && reviewed.length) run.findings = reviewed;
         }
-        if (missingContacts) followupQueries.push(`site:${contactGroup} ${channelSearchTerms[input.locale]}`);
-        const count = run.sources.length;
-        const batches = [];
-        await Promise.all(followupQueries.map((query, index) => search(query, [], result => { batches[index] = result; })));
-        batches.forEach(appendSources);
-        const extraEvidence = await fetchPages();
-        if (extraEvidence || run.sources.length > count) {
-          const followup = await review(pending, true);
-          const reviewed = checkFindings(followup, run.sources, siteHost);
-          if (siteHost && !run.findings.length) run.findings = reviewed;
-          else run.findings = run.findings.map(row => row.status === 'unconfirmed' ?
-            reviewed.find(next => next.checkId === row.checkId && next.status !== 'unconfirmed') ?? row : row);
-          const contactRows = [result?.contacts, followup?.contacts].flatMap(rows => Array.isArray(rows) ? rows : []);
-          run.businessContacts = getBusinessContacts({ contacts: contactRows },
-            run.sources, siteHost, run.findings, publisher);
-          run.publisherDisclosure ||= getAffiliationDisclosure(followup, run.sources, publisher);
-        }
+        const contactRows = [result?.contacts, followup?.contacts].flatMap(rows => Array.isArray(rows) ? rows : []);
+        run.businessContacts = getBusinessContacts({ contacts: contactRows }, run.sources, siteHost, run.findings, publisher);
+        run.publisherDisclosure ||= getAffiliationDisclosure(followup, run.sources, publisher);
+        const relationRank = { unconfirmed: 0, published: 1, confirmed: 2 };
+        const updated = new Map(mapRelationships(run.observations, run.companies, run.sources, followup)
+          .map(row => [normalizedName(row.name), row]));
+        run.relationships = run.relationships.map(row => {
+          const next = updated.get(normalizedName(row.name));
+          return next && relationRank[next.status] > relationRank[row.status] ? next : row;
+        });
+        run.commercial = checkCommercial(followup, run.sources, { local: run.commercial, text });
+        reviewCoverage(followup);
       }
-    } catch { signal.throwIfAborted(); }
+    }
+    if (run.relationships.some(relation => relation.citations.length)) addEvent(run, 'relationshipsReviewed');
     run.findings = scopePublisherFindings(run.findings, run.sources, publisher);
   }
 
   signal.throwIfAborted();
   run.progress = 100;
   run.status = 'completed';
-  run.checklist = reportChecklist(run, publisherHost);
   addEvent(run, 'reportReady');
   addEvent(run, run.coverage);
 }

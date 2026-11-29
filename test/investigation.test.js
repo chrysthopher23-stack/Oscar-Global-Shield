@@ -4,7 +4,7 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { checkCommercial, checkFindings, examine, languageNames, makeQueries, mapRelationships } from '../src/analysis.js';
 import { cancelRun, safeSnapshot, startRun, translateFindings, validate } from '../src/investigation.js';
 import { addSources, createProviders, imageSchema, planSchema } from '../src/providers.js';
-import { GeminiLimiter, geminiModels, redact, safeWebUrl } from '../src/safety.js';
+import { GeminiLimiter, geminiModels, redact, safeWebUrl, sourceGroup } from '../src/safety.js';
 import { dictionaries } from '../public/i18n.js';
 import { recommendationKeys } from '../public/recommendations.js';
 
@@ -98,8 +98,84 @@ test('fills a missing planned claim from a second search and keeps distinct publ
   assert.deepEqual(run.businessContacts.filter(row => row.kind === 'businessPhone').map(row => row.label), ['SAC', 'Televendas']);
   assert.equal(run.businessContacts.find(row => row.kind === 'businessEmail').value, 'sales@horizonte.example');
   assert.equal(run.publisherDisclosure.quote, disclosure);
-  assert.equal(run.checklist.length, 7);
+  assert.ok(queryLog.some(query => /site:horizonte\.example company registration/u.test(query)));
+  assert.ok(!queryLog.some(query => /^site:horizonte\.example customer service sales/u.test(query)));
+  assert.ok(!Object.hasOwn(safeSnapshot({ ...run, checklist: [{ label: 'legacy' }] }), 'checklist'));
   assert.ok(safeSnapshot(run).sources.every(source => !Object.hasOwn(source, 'pageText')));
+});
+
+test('a public-rule confirmation needs official evidence and government portals retain a searchable host', () => {
+  const quote = 'The statutory filing deadline is before the last business day of June.';
+  const sources = [{ id: 'S1', domain: 'example.com', excerpt: quote }, { id: 'S2', domain: 'www.gov.br', excerpt: quote }];
+  const row = { checkId: 'C1', claim: quote, explanation: quote, status: 'confirmed', sourceIds: ['S1'], supportQuote: quote };
+  assert.equal(checkFindings({ findings: [row] }, sources, '', new Set(['C1']))[0].status, 'unconfirmed');
+  const supported = checkFindings({ findings: [{ ...row, sourceIds: ['S1', 'S2'] }] }, sources, '', new Set(['C1']))[0];
+  assert.equal(supported.status, 'confirmed');
+  assert.deepEqual(supported.citations, ['S2']);
+  assert.equal(sourceGroup(new URL('https://www.gov.br/receitafederal')), 'www.gov.br');
+  assert.equal(sourceGroup(new URL('https://www.planalto.gov.br/')), 'planalto.gov.br');
+});
+
+test('the internal checklist follows missing contacts, public affiliation and relationship evidence before finalizing', async () => {
+  const home = 'https://aurora.example/';
+  const service = 'https://aurora.example/atendimento';
+  const registry = 'https://aurora.example/termos';
+  const affiliation = 'https://aurora.example/sobre';
+  const publisherPage = 'https://aurora.example/rede-boreal';
+  const counterpartyPage = 'https://boreal.example/parceiros';
+  const confirmsPublisher = 'Aurora oferece acordos em parceria com a Rede Boreal.';
+  const confirmsCounterparty = 'A Rede Boreal mantém parceria de negociação com a Aurora.';
+  const statement = 'A Aurora não possui vínculo com o governo.';
+  const registration = 'CNPJ 12.345.678/0001-95';
+  const address = 'Endereço: Avenida Central, 598, Belo Horizonte.';
+  const documents = {
+    [home]: 'Aurora oferece serviços empresariais.',
+    [service]: 'SAC: 0800 111 2233\nTelevendas: 0800 222 3344\nOuvidoria: 0800 333 4455\nE-mail: contato@aurora.example',
+    [registry]: `${registration}\n${address}`,
+    [affiliation]: statement,
+    [publisherPage]: confirmsPublisher,
+    [counterpartyPage]: confirmsCounterparty,
+  };
+  const searches = [];
+  const fetches = [];
+  const run = await completed(startRun('session', input({ external: true, locale: 'pt-BR', content:
+    'De: avisos@aurora.example\nA Aurora oferece negociação com a Rede Boreal e cita um programa do governo.' }), {
+    keenable: async (query, _signal, excluded = []) => {
+      searches.push([query, excluded]);
+      const url = query.startsWith('site:aurora.example "Rede Boreal"') ? publisherPage :
+        /parceria convênio/.test(query) ? counterpartyPage :
+        /^site:aurora.example SAC televendas/.test(query) ? service :
+        /^site:aurora.example CNPJ razão social/.test(query) ? registry :
+        /vínculo governamental parceria governo/.test(query) ? affiliation : home;
+      return { rows: [{ title: url === home ? 'Aurora' : 'Documento', url, snippet: documents[url] }] };
+    },
+    keenableFetch: async urls => {
+      fetches.push(...urls);
+      return { rows: urls.toReversed().map(url => ({ url, content: documents[url] })) };
+    },
+    gemini: async (_, material, schema) => {
+      if (schema === planSchema) return { organization: 'Aurora', counterparties: ['Rede Boreal'], publisherDomain: 'aurora.example', checks: [] };
+      const first = material.sources.find(source => source.url === publisherPage);
+      const second = material.sources.find(source => source.url === counterpartyPage);
+      const identity = material.officialContacts.find(source => source.url === registry);
+      return { findings: [], commercial: [], relationships: [{ name: 'Rede Boreal', status: second ? 'confirmed' : 'published', evidence: [
+        { sourceId: first.id, quote: confirmsPublisher, role: 'publisher' },
+        ...(second ? [{ sourceId: second.id, quote: confirmsCounterparty, role: 'counterparty' }] : []),
+      ] }], contacts: identity ? [
+        { kind: 'businessRegistration', value: '12.345.678/0001-95', quote: registration, sourceId: identity.id },
+        { kind: 'businessAddress', value: 'Avenida Central, 598, Belo Horizonte', quote: address, sourceId: identity.id },
+      ] : [] };
+    },
+  }));
+  assert.equal(run.relationships.find(row => row.name === 'Rede Boreal').status, 'confirmed');
+  assert.ok(searches.some(([query, excluded]) => query.includes('parceria convênio') && excluded.includes('aurora.example')));
+  assert.equal(run.publisherDisclosure.quote, statement);
+  assert.ok(fetches.includes(service) && fetches.includes(registry));
+  assert.deepEqual(run.businessContacts.filter(row => row.kind === 'businessPhone').map(row => row.label), ['SAC', 'Televendas', 'Ouvidoria']);
+  assert.ok(run.businessContacts.some(row => row.kind === 'businessEmail' && row.value === 'contato@aurora.example'));
+  assert.ok(run.businessContacts.some(row => row.kind === 'businessAddress'));
+  assert.ok(run.businessContacts.some(row => row.kind === 'businessRegistration'));
+  assert.equal(run.events.filter(row => row.event === 'followup').length, 1);
 });
 
 test('direct website checks use the exact host and seek an institutional source outside it', async () => {
@@ -131,10 +207,11 @@ test('direct website checks use the exact host and seek an institutional source 
   assert.equal(run.kind, 'link');
   assert.equal(run.findings[0].status, 'confirmed');
   assert.equal(run.sources[1].domain, 'grupohorizonte.example');
-  assert.equal(queryLog.length, 4);
+  assert.equal(queryLog.length, 5);
   assert.match(queryLog[1].query, /^site:lojahorizonte\.example /);
   assert.ok(queryLog.every(({ query }) => !/privado|oferta\?|token/.test(query)));
-  assert.deepEqual(queryLog.slice(2).map(({ exclude }) => exclude), [['lojahorizonte.example'], ['lojahorizonte.example']]);
+  assert.deepEqual(queryLog.slice(2, 4).map(({ exclude }) => exclude), [['lojahorizonte.example'], ['lojahorizonte.example']]);
+  assert.match(queryLog[4].query, /^site:lojahorizonte\.example CNPJ/);
   assert.deepEqual(run.businessContacts.map(contact => contact.kind), ['businessWebsite', 'businessPhone', 'businessEmail']);
   assert.ok(safeSnapshot(run).sources.every(source => !Object.hasOwn(source, 'contactExcerpt')));
   assert.deepEqual(recommendationKeys(run), ['holdAction']);

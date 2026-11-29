@@ -11,7 +11,21 @@ Soteria investiga comunicações potencialmente enganosas. O fluxo separa sinais
 5. A transparência comercial identifica propostas explícitas e sinais de pressão ou exclusividade no próprio texto. Quando há Gemini e fontes, o modelo propõe verificações. Uma conclusão comercial sobre os fatos exige uma passagem do material analisado e outra em uma fonte citada. A relevância semântica continua dependendo da qualidade da análise e da revisão humana.
 6. O navegador apresenta a mesma investigação em dois modos. O servidor exporta o relatório com verificação factual, sinais, vínculos, fontes, linha do tempo e registro técnico em PDF, Word ou Markdown, sem novas consultas aos provedores da investigação. O sistema registra a etapa de verificação factual quando chama o Gemini com evidências e recebe uma revisão processável.
 
-As consultas de domínio usam o endereço exato e consideram o país selecionado. Uma confirmação exige citação direta de uma publicação da empresa, do grupo controlador ou de uma autoridade. A busca pode reunir até 14 fontes nesse fluxo e reserva uma consulta para contato. O cartão Canais da empresa exibe o site confirmado e os dados públicos localizados em páginas oficiais, com fonte por campo. As ações recomendadas usam os sinais e o resultado de cada caso, também nos arquivos exportados.
+As consultas de domínio usam o endereço exato e consideram o país selecionado. Uma confirmação exige citação direta de uma publicação da empresa, do grupo controlador ou de uma autoridade. A busca inicial pode reunir até 14 fontes nesse fluxo e reserva uma consulta para contato. O cartão Canais da empresa exibe o site confirmado e os dados públicos localizados em páginas oficiais, com fonte por campo. As ações recomendadas usam os sinais e o resultado de cada caso, também nos arquivos exportados.
+
+## Campos do relatório e prancheta interna
+
+| Grupo | Campos preenchidos conforme o caso |
+| --- | --- |
+| Caso e execução | Identificador, data, tipo de entrada, título, status, alcance da análise, linha do tempo, fontes e registro das chamadas. |
+| Resumo e ações | Classificação, achados confirmados, alertas, contradições, próximo passo e ações recomendadas. |
+| Engenharia social | Gatilhos, trechos do original, ações solicitadas e transparência comercial. A transparência trata de venda, mistura de fatos com informação enganosa, exagero e necessidade da solução proposta. |
+| Afirmações | Uma linha por afirmação relevante, com resultado, justificativa e fonte. Uma dívida individual, pagamento específico ou elegibilidade pessoal pode exigir acesso do titular a um canal oficial. |
+| Identificação e vínculos | Domínio observado, remetente observado, empresa candidata, registro público e sua situação, contrapartes, vínculos e declaração de afiliação pública. Cada conclusão usa sua própria evidência. |
+| Canais públicos da empresa | Site, registro empresarial, endereço, telefones e e-mails. Um canal distinto tem seu próprio valor, fonte e rótulo quando publicado, como SAC, televendas ou ouvidoria. |
+| Anexos | Trechos relevantes dos documentos e leitura das imagens quando aplicável. |
+
+Após revisar o primeiro conjunto de fontes, o motor calcula quais afirmações, vínculos, sinais de afiliação e tipos de canais ainda precisam de evidência. Para condições de uma lei ou programa público, procura uma citação oficial para cada condição. Para um domínio não confirmado, busca a referência institucional ao endereço exato. Para contatos, direciona separadamente a pesquisa para suporte e vendas ou para registro e endereço. Para um vínculo divulgado por uma empresa, procura evidência de outra origem. O complemento admite uma rodada de até oito consultas, leitura de até quatro páginas e uma revisão adicional do modelo quando houver material novo. O sistema preserva resultados já sustentados e deixa as conclusões em aberto quando ainda falta evidência. A prancheta orienta o motor e a linha do tempo registra a execução do caso.
 
 ## Modelos e ferramentas
 

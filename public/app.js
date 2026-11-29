@@ -240,29 +240,6 @@ function renderProgress(events, status) {
   $('timeline').replaceChildren(...steps.map(timelineEntry));
   $('timeline-preview').replaceChildren(...preview.map(timelineEntry));
 
-  const stages = $('stages');
-  const seen = new Set(events.filter(event => !event.provider).map(event => event.event));
-  const phases = [
-    ['analyzeStage', true, seen.has('signals')],
-    ['searchStage', current.external, seen.has('sourcesLocated'), seen.has('searchStarted') || seen.has('sources')],
-    ['mapStage', Boolean(current.relationships?.length), seen.has('relationshipsMapped')],
-    ['factsStage', seen.has('crosscheck'), seen.has('factsReviewed'), seen.has('crosscheck')],
-    ['reportStage', true, seen.has('reportReady') || status === 'completed'],
-  ];
-  stages.replaceChildren();
-  $('stage-heading').textContent = t(current.checklist?.length ? 'checklist' : 'monitor');
-  const active = phases.findIndex(([, applies, done]) => applies && !done);
-  const display = current.checklist?.length ? current.checklist : phases.map(([label, applies, done, attempted], index) => ({
-    label, state: done ? 'stageDone' : applies && status === 'running' ? (index === active ? 'stageActive' : 'stagePending') : attempted ? 'stagePartial' : 'stageSkipped',
-  }));
-  for (const {label, state, count} of display) {
-    const item = element('li', undefined, 'stage');
-    item.dataset.state = state;
-    const statusLabel = t(current.checklist?.length && state === 'stagePartial' ? 'checklistPartial' : state);
-    item.append(element('span', t(label)), element('small', count ? `${statusLabel} · ${count}` : statusLabel));
-    stages.append(item);
-  }
-
   const technical = $('technical-events');
   const calls = events.filter(event => event.provider);
   $('technical-details').hidden = calls.length === 0;
@@ -302,7 +279,9 @@ function renderBusinessContacts() {
   }
   body.append(list);
   if (current.contactCheck) {
-    const missing = ['businessPhone', 'businessEmail', 'businessAddress', 'businessRegistration'].filter(kind => !contacts.some(row => row.kind === kind));
+    const found = new Set(contacts.map(row => row.kind));
+    if (current.registryRecords?.length) found.add('businessRegistration');
+    const missing = ['businessPhone', 'businessEmail', 'businessAddress', 'businessRegistration'].filter(kind => !found.has(kind));
     if (missing.length) body.append(element('p', `${t('unlocatedChannels')} · ${missing.map(t).join(', ')}`, 'muted'));
   }
 }
