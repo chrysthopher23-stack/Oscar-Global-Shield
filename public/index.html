@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR" data-theme="light">
+<html lang="pt-BR" dir="ltr" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -17,12 +17,7 @@
         <span class="brand-name">Oscar <strong>Global Shield</strong></span>
       </a>
       <p class="sidebar-tag" data-t="slogan"></p>
-      <nav class="navigation" aria-label="Oscar Global Shield">
-        <button type="button" data-view="investigate" aria-current="page"><span class="icon" data-icon="house"></span><span data-t="home"></span></button>
-        <button type="button" data-view="history"><span class="icon" data-icon="clock-counter-clockwise"></span><span data-t="history"></span></button>
-        <button type="button" data-view="integrations"><span class="icon" data-icon="stack"></span><span data-t="integrations"></span></button>
-        <button type="button" data-view="help"><span class="icon" data-icon="question"></span><span data-t="help"></span></button>
-      </nav>
+      <nav class="navigation" aria-label="Oscar Global Shield"></nav>
     </aside>
     <main>
       <header class="topbar">
@@ -35,126 +30,11 @@
             <button type="button" data-theme-choice="light" data-label="useLight" aria-pressed="true"><span class="icon" data-icon="sun" aria-hidden="true"></span></button>
             <button type="button" data-theme-choice="dark" data-label="useDark" aria-pressed="false"><span class="icon" data-icon="moon" aria-hidden="true"></span></button>
           </div>
-          <label class="language"><span class="icon" data-icon="globe"></span><select id="language" data-label="language" aria-label="Idioma">
-            <option value="pt-BR">PT-BR</option><option value="en">English</option><option value="es">Español</option><option value="de">Deutsch</option><option value="hi">हिन्दी</option><option value="zh-CN">简体中文</option>
-          </select></label>
+          <label class="language"><span class="icon" data-icon="globe"></span><select id="language" data-label="language" aria-label="Idioma"></select></label>
         </div>
       </header>
 
-      <div class="workspace" id="investigate-view">
-        <div class="investigation-layout">
-          <header class="hero-heading">
-            <h1><span data-t="headline"></span> <em data-t="verify"></em></h1>
-            <p data-t="heroStudy"></p>
-          </header>
-          <section class="portrait" aria-label="Soteria">
-            <img class="portrait-art" src="/soteria.webp" alt="" width="1024" height="1536">
-            <div class="portrait-caption"><strong>Soteria</strong><span data-t="agent"></span></div>
-          </section>
-          <form class="panel intake" id="intake" data-label="newCase">
-              <div class="textarea-wrap">
-                <textarea id="content" maxlength="10000" data-label="content" spellcheck="false"></textarea>
-                <ul class="attachments" id="attachments" hidden></ul>
-                <div class="textarea-tools">
-                  <button type="button" id="attach-file" class="attach-file" data-label="attachFile"><span class="icon" data-icon="paperclip" aria-hidden="true"></span></button>
-                  <span id="characters" class="characters">0 / 10.000</span>
-                </div>
-                <input type="file" id="file" accept=".png,.jpg,.jpeg,.webp,.txt,.eml,.md,.csv,.json,.pdf,.docx,text/plain,message/rfc822" multiple hidden>
-              </div>
-              <div class="form-fields">
-                <label class="field"><span data-t="subject"></span><input type="text" id="subject" maxlength="100" data-placeholder="subjectHint" spellcheck="false"></label>
-                <label class="field"><span data-t="market"></span><select id="market"></select></label>
-              </div>
-              <label class="consent"><input type="checkbox" id="external"><span data-t="consent"></span></label>
-              <p class="lookup-state muted" id="lookup-state"></p>
-              <div class="form-bottom">
-                <button type="submit" id="start" class="analyze-button spectrum-rim" aria-busy="false"></button>
-              </div>
-              <p id="form-error" class="error" role="alert" hidden></p>
-          </form>
-
-          <section class="panel result" aria-labelledby="result-title">
-            <h2 id="result-title"><span class="icon" data-icon="check-circle"></span><span data-t="result"></span></h2>
-            <div id="result-content" role="group" aria-labelledby="result-title" aria-live="polite" tabindex="0"></div>
-            <button type="button" id="report-button" class="outline" data-t="showReport" hidden></button>
-          </section>
-          <footer class="investigation-footer">
-            <ul>
-              <li><span class="icon" data-icon="lightning" aria-hidden="true"></span><span data-t="footerAutonomy"></span></li>
-              <li><span class="icon" data-icon="stack" aria-hidden="true"></span><span data-t="footerSources"></span></li>
-              <li><span class="icon" data-icon="shield-check" aria-hidden="true"></span><span data-t="footerRisk"></span></li>
-              <li><span class="icon" data-icon="file-text" aria-hidden="true"></span><span data-t="footerReport"></span></li>
-              <li><span class="icon" data-icon="lock-key" aria-hidden="true"></span><span data-t="footerProtection"></span></li>
-            </ul>
-          </footer>
-        </div>
-        <div id="detail" hidden>
-          <section class="panel case-header">
-            <div class="case-identity">
-              <span class="case-symbol"><span class="icon" id="case-icon" aria-hidden="true"></span></span>
-              <div><h2 id="case-title"></h2><p id="case-domain" hidden></p><p class="case-meta"><span id="case-label"></span><span id="case-meta"></span></p></div>
-            </div>
-            <button type="button" id="stop" class="outline danger" hidden><span class="icon" data-icon="stop"></span><span data-t="stop"></span></button>
-            <div class="case-outcome"><div id="classification-body"></div><div class="case-progress" id="case-progress" role="status"><span id="run-status"></span><progress id="progress" max="100" value="0" data-label="progress"></progress></div></div>
-          </section>
-          <section class="recommendations spectrum-rim" aria-labelledby="recommendations-title">
-            <h2 id="recommendations-title"><span class="icon" data-icon="shield-check" aria-hidden="true"></span><span data-t="recommendations"></span></h2>
-            <ul class="action-list" id="recommended-actions"></ul>
-          </section>
-          <section class="findings" aria-labelledby="report-title">
-            <h2 class="visually-hidden" id="report-title" data-t="findings"></h2>
-            <div class="report-tabs" id="report-tabs" role="group" data-label="reportSections"></div>
-            <div id="report-body"></div>
-            <section class="relationship-map" id="relations-section" hidden><h3><span class="icon" data-icon="tree-structure" aria-hidden="true"></span><span data-t="relationshipMap"></span></h3><div id="relationship-map"></div></section>
-          </section>
-          <details class="contradictions report-disclosure" id="contradictions-section"><summary data-t="contradictions"></summary><div id="contradiction-body"></div></details>
-          <div class="report-context">
-            <section class="company-contacts" id="company-contacts" aria-labelledby="contacts-title" hidden><h2 id="contacts-title"><span class="icon" data-icon="buildings" aria-hidden="true"></span><span data-t="businessContacts"></span></h2><div id="contact-details"></div></section>
-            <section class="timeline-panel" aria-labelledby="timeline-title">
-              <h2 id="timeline-title"><span class="icon" data-icon="clock-counter-clockwise" aria-hidden="true"></span><span data-t="timelineReport"></span></h2>
-              <ol id="timeline-preview" class="timeline-list"></ol>
-              <details id="timeline-details" class="report-disclosure">
-                <summary data-t="timelineDetails"></summary>
-                <ol id="timeline" class="timeline-list"></ol>
-                <details id="technical-details" hidden><summary data-t="technical"></summary><ol id="technical-events"></ol></details>
-              </details>
-            </section>
-          </div>
-          <div class="report-tools">
-              <details class="evidence report-disclosure" id="source-details">
-                <summary><span class="icon" data-icon="stack" aria-hidden="true"></span><span id="source-heading"></span></summary>
-                <ol id="sources"></ol>
-              </details>
-              <details id="export" class="report-disclosure" hidden>
-                  <summary id="export-title"><span class="icon" data-icon="file-text" aria-hidden="true"></span><span data-t="export"></span></summary>
-                  <div class="export-buttons" role="group" aria-labelledby="export-title">
-                    <button type="button" class="outline" data-format="pdf">
-                      <svg class="export-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M6 2.75h8.5L19 7.25v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3.75a1 1 0 0 1 1-1ZM14.5 2.75v4.5H19"/>
-                        <path d="M7.5 17.2c1.1-1.2 2.6-4.4 3-6.2.6-2.3 1.7-1.3 1.2.1-.7 2 1.3 4.4 3.6 4.9 1.8.4 2-1.1.3-1.3-3-.4-6.8 1-8.1 2.5Z"/>
-                      </svg>
-                      <span>PDF</span>
-                    </button>
-                    <button type="button" class="outline" data-format="docx">
-                      <svg class="export-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M6 2.75h8.5L19 7.25v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3.75a1 1 0 0 1 1-1ZM14.5 2.75v4.5H19"/>
-                        <path d="m8 11.5 1.5 5 2.5-4 2.5 4 1.5-5"/>
-                      </svg>
-                      <span>Word</span>
-                    </button>
-                    <button type="button" class="outline" data-format="md">
-                      <svg class="export-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M6 2.75h8.5L19 7.25v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3.75a1 1 0 0 1 1-1ZM14.5 2.75v4.5H19"/>
-                        <path d="M7.5 16.5v-5l2 2 2-2v5m3-5v5m-1.5-1.5 1.5 1.5L16 15"/>
-                      </svg>
-                      <span>Markdown</span>
-                    </button>
-                  </div>
-                  <p id="export-status" class="muted" role="status"></p>
-              </details>
-          </div>
-        </div>
-      </div>
+      <!-- investigation workspace -->
       <div class="workspace secondary" id="secondary" hidden><section class="panel"><h1 id="secondary-title"></h1><div id="secondary-content"></div></section></div>
     </main>
   </div>

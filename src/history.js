@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { safeSnapshot } from './investigation.js';
+import { safeSnapshot } from './report-contract.js';
 
 const keyFor = token => createHash('sha256').update(token).digest('hex');
 

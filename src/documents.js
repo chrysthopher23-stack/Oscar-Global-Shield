@@ -1,5 +1,5 @@
 import { Worker } from 'node:worker_threads';
-import { attachmentLimit, documentTypes, imageByteLimit } from '../public/intake.js';
+import { attachmentLimit, documentTypes, imageByteLimit } from '../shared/intake.js';
 
 export function validBinaryDocuments(files, otherAttachments) {
   return Array.isArray(files) && files.length + otherAttachments <= attachmentLimit && files.every(file => {

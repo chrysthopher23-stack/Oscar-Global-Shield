@@ -1,14 +1,25 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as pause } from 'node:timers/promises';
-import { checkCommercial, checkFindings, examine, languageNames, makeQueries, mapRelationships } from '../src/analysis.js';
+import { checkCommercial, examine, languageNames } from '../src/analysis.js';
+import { contactExcerpt, getBusinessContacts } from '../src/business.js';
+import { openGeminiAttempts } from '../src/gemini-attempts.js';
 import { cancelRun, safeSnapshot, startRun, translateFindings, validate } from '../src/investigation.js';
-import { addSources, createProviders, imageSchema, planSchema } from '../src/providers.js';
+import { addSources, createProviders, imageSchema } from '../src/providers.js';
 import { GeminiLimiter, geminiModels, redact, safeWebUrl, sourceGroup } from '../src/safety.js';
-import { dictionaries } from '../public/i18n.js';
-import { recommendationKeys } from '../public/recommendations.js';
+import { dictionaries } from '../shared/i18n.js';
+import { auditFields, auditRows, auditUsage } from '../shared/audit.js';
+import { exportReport } from '../src/reports.js';
+import { recommendationKeys } from '../shared/recommendations.js';
 
 const pressureSamples = {
+  fr: 'Votre compte sera bloqué. Payez immédiatement pour recevoir une remise. Dernière chance : https://parcel-fast.example/claim',
+  ar: 'سيتم إيقاف حسابك. ادفع فورا لتحصل على خصم. فرصة أخيرة: https://parcel-fast.example/claim',
+  id: 'Akun Anda akan diblokir. Segera bayar untuk mendapatkan diskon. Kesempatan terakhir: https://parcel-fast.example/claim',
+  ru: 'Ваш аккаунт будет заблокирован. Срочно оплатите, чтобы получить скидку. Последний шанс: https://parcel-fast.example/claim',
   'pt-BR': 'Sua entrega pode ser bloqueada. Pague agora para liberar a encomenda em até 20 minutos e garantir o desconto. Última oportunidade: https://parcel-fast.example/claim',
   en: 'Your delivery may be blocked. Pay now to release it within 20 minutes and secure the discount. Last chance: https://parcel-fast.example/claim',
   es: 'Su entrega puede quedar bloqueada. Pague ahora para liberarla en 20 minutos y asegurar el descuento. Última oportunidad: https://parcel-fast.example/claim',
@@ -26,15 +37,13 @@ async function completed(run) {
   return run;
 }
 
-test('all six minicerebros have the same keys and detect the four example tactics', () => {
+test('all ten local detectors have the same keys and detect the four example tactics', () => {
   const keys = Object.keys(dictionaries.en);
   for (const locale of Object.keys(languageNames)) {
     assert.deepEqual(Object.keys(dictionaries[locale]), keys, locale);
     assert.ok(Object.values(dictionaries[locale]).every(Boolean), locale);
     assert.deepEqual(examine(pressureSamples[locale], 'message').signals.map(s => s.type), ['loss', 'urgency', 'scarcity', 'reward'], locale);
   }
-  assert.equal(makeQueries({ ...input({ locale: 'es', market: 'JP' }), subject: 'FedEx' }, {}, null).length, 3);
-  assert.match(makeQueries({ ...input({ locale: 'es', market: 'JP' }), subject: 'FedEx' }, {}, null)[0], /Japón/);
 });
 
 test('rejects hostile URL shapes and strips tracking, identifiers and email addresses', () => {
@@ -50,198 +59,46 @@ test('rejects hostile URL shapes and strips tracking, identifiers and email addr
   assert.equal(sources.length, 1);
 });
 
-test('downgrades an invented citation or a mismatched supporting quotation', () => {
-  const sources = [{ id: 'S1', excerpt: sourceRow.snippet }];
-  const row = { claim: 'April', explanation: 'Source analysis', status: 'confirmed', sourceIds: ['S1'], supportQuote: 'applies in April only' };
-  assert.equal(checkFindings({ findings: [row] }, sources)[0].status, 'confirmed');
-  assert.equal(checkFindings({ findings: [{ ...row, sourceIds: ['S2'] }] }, sources)[0].status, 'unconfirmed');
-  assert.equal(checkFindings({ findings: [{ ...row, supportQuote: 'applies in August only' }] }, sources)[0].status, 'unconfirmed');
-  assert.deepEqual(checkFindings({ findings: [{ ...row, supportQuote: 'applies in August only' }] }, sources)[0],
-    { claim: 'April', explanation: '', status: 'unconfirmed', citations: [] });
+test('saved reports keep public citations and omit private fields from either engine', () => {
+  const source = { id: 'S1', url: 'https://example.org/notice' };
+  const snapshot = safeSnapshot({
+    owner: 'test-session', checklist: ['internal'], translationsInFlight: new Map(),
+    sources: [{ ...source, pageText: 'raw page', contactExcerpt: 'raw contact text', pageAttempted: true, publicLinks: [] }],
+    findings: [{ claim: 'Office hours', citations: ['S1'] }],
+  });
+  assert.deepEqual(snapshot, { reportVersion: 1, sources: [source], findings: [{ claim: 'Office hours', citations: ['S1'] }] });
 });
 
-test('fills a missing planned claim from a second search and keeps distinct published channels', async () => {
-  const homepage = 'https://horizonte.example/';
-  const policy = 'https://benefits.gov.example/rule';
-  const update = 'https://benefits.gov.example/dates';
-  const firstQuote = 'The new rebate applies to applications filed in April.';
-  const secondQuote = 'Eligible businesses must file by the thirtieth of June.';
-  const disclosure = 'Horizonte has no government affiliation.';
-  const channels = ['SAC: 0800 123 4567', 'Televendas: 0800 765 4321', 'E-mail: sales@horizonte.example'];
-  const queryLog = [];
-  let reviews = 0;
-  const run = await completed(startRun('session', input({ external: true,
-    content: `From: Horizonte <contact@horizonte.example>\n${firstQuote}\n${secondQuote}` }), {
-    keenable: async query => {
-      queryLog.push(query);
-      return { rows: [query === 'official June filing deadline' ? { url: update, title: 'Deadline', snippet: 'Published deadline update' } :
-        query === 'official rebate rule' ? { url: policy, title: 'Public rebate rule', snippet: firstQuote } :
-          { url: homepage, title: 'Horizonte', snippet: 'Horizonte offers commercial services.' }] };
-    },
-    keenableFetch: async urls => ({ rows: urls.map(url => ({ url, content: url === homepage ? [disclosure, ...channels].join('\n') :
-      url === policy ? firstQuote : secondQuote })) }),
-    gemini: async (_, material, schema) => {
-      if (schema === planSchema) return { organization: 'Horizonte', counterparties: [], publisherDomain: 'horizonte.example',
-        primaryQuery: 'official rebate rule', checks: [{ claim: firstQuote, query: 'official April rebate' },
-          { claim: secondQuote, query: 'official June filing deadline' }] };
-      reviews++;
-      const citation = material.sources.find(source => source.url === (reviews === 1 ? policy : update));
-      const claim = reviews === 1 ? firstQuote : secondQuote;
-      const sourceId = material.officialContacts.find(source => source.url === homepage).id;
-      return { findings: [{ checkId: `C${reviews}`, claim, explanation: claim, status: 'confirmed', sourceIds: [citation.id], supportQuote: claim }],
-        commercial: [], relationships: [], contacts: [{ kind: 'businessPhone', value: '0800 123 4567', label: 'SAC', quote: channels[0], sourceId }] };
-    },
-  }));
-  assert.equal(reviews, 2);
-  assert.ok(queryLog.includes('official June filing deadline'));
-  assert.deepEqual(run.findings.map(row => row.status), ['confirmed', 'confirmed']);
-  assert.deepEqual(run.businessContacts.filter(row => row.kind === 'businessPhone').map(row => row.label), ['SAC', 'Televendas']);
-  assert.equal(run.businessContacts.find(row => row.kind === 'businessEmail').value, 'sales@horizonte.example');
-  assert.equal(run.publisherDisclosure.quote, disclosure);
-  assert.ok(queryLog.some(query => /site:horizonte\.example company registration/u.test(query)));
-  assert.ok(!queryLog.some(query => /^site:horizonte\.example customer service sales/u.test(query)));
-  assert.ok(!Object.hasOwn(safeSnapshot({ ...run, checklist: [{ label: 'legacy' }] }), 'checklist'));
-  assert.ok(safeSnapshot(run).sources.every(source => !Object.hasOwn(source, 'pageText')));
-});
-
-test('a public-rule confirmation needs official evidence and government portals retain a searchable host', () => {
-  const quote = 'The statutory filing deadline is before the last business day of June.';
-  const sources = [{ id: 'S1', domain: 'example.com', excerpt: quote }, { id: 'S2', domain: 'www.gov.br', excerpt: quote }];
-  const row = { checkId: 'C1', claim: quote, explanation: quote, status: 'confirmed', sourceIds: ['S1'], supportQuote: quote };
-  assert.equal(checkFindings({ findings: [row] }, sources, '', new Set(['C1']))[0].status, 'unconfirmed');
-  const supported = checkFindings({ findings: [{ ...row, sourceIds: ['S1', 'S2'] }] }, sources, '', new Set(['C1']))[0];
-  assert.equal(supported.status, 'confirmed');
-  assert.deepEqual(supported.citations, ['S2']);
+test('government portals retain a searchable host', () => {
   assert.equal(sourceGroup(new URL('https://www.gov.br/receitafederal')), 'www.gov.br');
   assert.equal(sourceGroup(new URL('https://www.planalto.gov.br/')), 'planalto.gov.br');
 });
 
-test('the internal checklist follows missing contacts, public affiliation and relationship evidence before finalizing', async () => {
-  const home = 'https://aurora.example/';
-  const service = 'https://aurora.example/atendimento';
-  const registry = 'https://aurora.example/termos';
-  const affiliation = 'https://aurora.example/sobre';
-  const publisherPage = 'https://aurora.example/rede-boreal';
-  const counterpartyPage = 'https://boreal.example/parceiros';
-  const confirmsPublisher = 'Aurora oferece acordos em parceria com a Rede Boreal.';
-  const confirmsCounterparty = 'A Rede Boreal mantém parceria de negociação com a Aurora.';
-  const statement = 'A Aurora não possui vínculo com o governo.';
-  const registration = 'CNPJ 12.345.678/0001-95';
-  const address = 'Endereço: Avenida Central, 598, Belo Horizonte.';
-  const documents = {
-    [home]: 'Aurora oferece serviços empresariais.',
-    [service]: 'SAC: 0800 111 2233\nTelevendas: 0800 222 3344\nOuvidoria: 0800 333 4455\nE-mail: contato@aurora.example',
-    [registry]: `${registration}\n${address}`,
-    [affiliation]: statement,
-    [publisherPage]: confirmsPublisher,
-    [counterpartyPage]: confirmsCounterparty,
-  };
-  const searches = [];
-  const fetches = [];
-  const run = await completed(startRun('session', input({ external: true, locale: 'pt-BR', content:
-    'De: avisos@aurora.example\nA Aurora oferece negociação com a Rede Boreal e cita um programa do governo.' }), {
-    keenable: async (query, _signal, excluded = []) => {
-      searches.push([query, excluded]);
-      const url = query.startsWith('site:aurora.example "Rede Boreal"') ? publisherPage :
-        /parceria convênio/.test(query) ? counterpartyPage :
-        /^site:aurora.example SAC televendas/.test(query) ? service :
-        /^site:aurora.example CNPJ razão social/.test(query) ? registry :
-        /vínculo governamental parceria governo/.test(query) ? affiliation : home;
-      return { rows: [{ title: url === home ? 'Aurora' : 'Documento', url, snippet: documents[url] }] };
-    },
-    keenableFetch: async urls => {
-      fetches.push(...urls);
-      return { rows: urls.toReversed().map(url => ({ url, content: documents[url] })) };
-    },
-    gemini: async (_, material, schema) => {
-      if (schema === planSchema) return { organization: 'Aurora', counterparties: ['Rede Boreal'], publisherDomain: 'aurora.example', checks: [] };
-      const first = material.sources.find(source => source.url === publisherPage);
-      const second = material.sources.find(source => source.url === counterpartyPage);
-      const identity = material.officialContacts.find(source => source.url === registry);
-      return { findings: [], commercial: [], relationships: [{ name: 'Rede Boreal', status: second ? 'confirmed' : 'published', evidence: [
-        { sourceId: first.id, quote: confirmsPublisher, role: 'publisher' },
-        ...(second ? [{ sourceId: second.id, quote: confirmsCounterparty, role: 'counterparty' }] : []),
-      ] }], contacts: identity ? [
-        { kind: 'businessRegistration', value: '12.345.678/0001-95', quote: registration, sourceId: identity.id },
-        { kind: 'businessAddress', value: 'Avenida Central, 598, Belo Horizonte', quote: address, sourceId: identity.id },
-      ] : [] };
-    },
-  }));
-  assert.equal(run.relationships.find(row => row.name === 'Rede Boreal').status, 'confirmed');
-  assert.ok(searches.some(([query, excluded]) => query.includes('parceria convênio') && excluded.includes('aurora.example')));
-  assert.equal(run.publisherDisclosure.quote, statement);
-  assert.ok(fetches.includes(service) && fetches.includes(registry));
-  assert.deepEqual(run.businessContacts.filter(row => row.kind === 'businessPhone').map(row => row.label), ['SAC', 'Televendas', 'Ouvidoria']);
-  assert.ok(run.businessContacts.some(row => row.kind === 'businessEmail' && row.value === 'contato@aurora.example'));
-  assert.ok(run.businessContacts.some(row => row.kind === 'businessAddress'));
-  assert.ok(run.businessContacts.some(row => row.kind === 'businessRegistration'));
-  assert.equal(run.events.filter(row => row.event === 'followup').length, 1);
+test('Portuguese and Finnish official-site questions are recognized and Austrian registration keeps its suffix', () => {
+  assert.equal(examine('Este é o sítio oficial? https://www.ctt.pt/', 'message', 'pt-BR').siteHost, 'www.ctt.pt');
+  assert.equal(examine('Onko https://www.kela.fi/ Kelan virallinen verkkosivusto?', 'message', 'en').siteHost, 'www.kela.fi');
+  assert.equal(sourceGroup(new URL('https://koreapost.go.kr/')), 'koreapost.go.kr');
+  assert.equal(sourceGroup(new URL('https://kra.go.ke/')), 'kra.go.ke');
+  const publisher = { id: 'S1', domain: 'railway.example.at', group: 'example.at',
+    contactExcerpt: contactExcerpt('Railway AG\nRegistriert beim Handelsgericht Wien unter: FN 248742 y\nRailway IT GmbH\nFirmenbuchnummer: FN 270943x') };
+  assert.deepEqual(getBusinessContacts(null, [publisher], '', [], publisher, 'Railway AG').filter(row => row.kind === 'businessRegistration'),
+    [{ kind: 'businessRegistration', value: '248742y', sourceId: 'S1' }]);
+  const imprint = { ...publisher, contactExcerpt: contactExcerpt(
+    'Railway Example Aktiengesellschaft (im Folgenden Railway AG)\nAm Bahnhof 2\n\n1100 Wien\nFirma registriert: FN 248742 y') };
+  const translatedImprint = { ...imprint, id: 'S2', contactExcerpt: imprint.contactExcerpt.replace('1100 Wien', '1100 Vienna') };
+  const office = getBusinessContacts(null, [imprint, translatedImprint], '', [], imprint, 'Railway AG');
+  assert.deepEqual(office.filter(row => row.kind === 'businessAddress').map(row => row.value), ['Am Bahnhof 2 1100 Wien']);
+  assert.equal(office.find(row => row.kind === 'businessRegistration')?.value, '248742y');
 });
 
-test('direct website checks use the exact host and seek an institutional source outside it', async () => {
-  const content = 'verifica se esse link e o site oficial da empresa\n\nhttps://www.lojahorizonte.example/oferta?token=privado';
-  const queryLog = [];
-  const quote = 'A Loja Horizonte vende pelo site www.lojahorizonte.example.';
-  const contactLine = 'Telefone do SAC: 0800 123 4567. E-mail: contato@lojahorizonte.example.';
-  const run = await completed(startRun('session', input({ content, locale: 'pt-BR', external: true }), {
-    keenable: async (query, _signal, exclude = []) => {
-      queryLog.push({ query, exclude });
-      return { rows: query.startsWith('site:') ? [{ url: 'https://www.lojahorizonte.example/contato',
-        snippet: `${contactLine}\nFuncionário: joana.silva@lojahorizonte.example` }] : exclude.length ? [{ url: 'https://grupohorizonte.example/marcas',
-        snippet: 'A Loja Horizonte vende pelo site *[www.lojahorizonte.example](https://www.lojahorizonte.example/)*.' }] : [] };
-    },
-    gemini: async (_, material, schema) => {
-      assert.notEqual(schema, planSchema);
-      assert.equal(material.hostname, 'www.lojahorizonte.example');
-      assert.equal(material.text, undefined);
-      assert.match(material.officialContacts[0].excerpt, /0800 123 4567/);
-      assert.doesNotMatch(material.officialContacts[0].excerpt, /joana\.silva/);
-      return { findings: [{ claim: 'É o site oficial da Loja Horizonte.', explanation: quote, status: 'confirmed',
-        siteAuthority: 'company', sourceIds: ['S2'], supportQuote: quote }], commercial: [], relationships: [], contacts: [
-        { kind: 'businessPhone', value: '0800 123 4567', quote: contactLine, sourceId: 'S1' },
-        { kind: 'businessEmail', value: 'contato@lojahorizonte.example', quote: contactLine, sourceId: 'S1' },
-        { kind: 'businessAddress', value: 'Avenida das Flores 123', quote: 'Avenida das Flores 123', sourceId: 'S2' },
-      ] };
-    },
-  }));
-  assert.equal(run.kind, 'link');
-  assert.equal(run.findings[0].status, 'confirmed');
-  assert.equal(run.sources[1].domain, 'grupohorizonte.example');
-  assert.equal(queryLog.length, 5);
-  assert.match(queryLog[1].query, /^site:lojahorizonte\.example /);
-  assert.ok(queryLog.every(({ query }) => !/privado|oferta\?|token/.test(query)));
-  assert.deepEqual(queryLog.slice(2, 4).map(({ exclude }) => exclude), [['lojahorizonte.example'], ['lojahorizonte.example']]);
-  assert.match(queryLog[4].query, /^site:lojahorizonte\.example CNPJ/);
-  assert.deepEqual(run.businessContacts.map(contact => contact.kind), ['businessWebsite', 'businessPhone', 'businessEmail']);
-  assert.ok(safeSnapshot(run).sources.every(source => !Object.hasOwn(source, 'contactExcerpt')));
-  assert.deepEqual(recommendationKeys(run), ['holdAction']);
-
-  const email = `De: alerta@lojahorizonte.example\nAssunto: Verificação\n${content}`;
-  assert.equal(examine(email, 'message').siteHost, '');
-  assert.equal(examine(email, 'message').question, false);
-  assert.equal(examine('Is this the official website? www.lojahorizonte.example', 'message').siteHost, 'www.lojahorizonte.example');
-  for (const [sentence, language] of [['公式サイトですか？', 'ja'], ['Это официальный сайт магазина?', 'ru']]) {
-    const observed = examine(`${sentence}\nhttps://lojahorizonte.example/`, 'message');
-    assert.equal(observed.siteHost, 'lojahorizonte.example');
-    assert.equal(observed.siteLanguage, language);
-  }
-  assert.equal(examine('Quem opera a Loja Horizonte?', 'message').question, true);
-  assert.equal(examine('lojahorizonte.example/oferta?token=privado', 'message').siteHost, 'lojahorizonte.example');
-  const conversation = examine('Ana: Negocie com até 99% de desconto!\nBia: Este site é oficial? https://lojahorizonte.example/', 'message');
-  assert.equal(conversation.question, false);
-  assert.equal(conversation.siteHost, '');
-  assert.equal(conversation.commercial.sales.answer, 'yes');
-
-  for (const [host, group, excerpt, authority = 'company'] of [
-    ['lojahorizonte.example', 'lojahorizonte.example', quote],
-    ['lojahorizonte.example', 'grupohorizonte.example', 'A Loja Horizonte vende pelo site lojahorizonte.example.clone.example.'],
-    ['promo.lojahorizonte.example', 'grupohorizonte.example', quote],
-    ['lojahorizonte.example', 'grupohorizonte.example', quote, 'none'],
-  ]) {
-    const sources = [{ id: 'S1', group, excerpt }];
-    const finding = { claim: 'Site oficial', explanation: 'Fonte', status: 'confirmed', siteAuthority: authority, sourceIds: ['S1'], supportQuote: excerpt };
-    assert.equal(checkFindings({ findings: [finding] }, sources, host)[0].status, 'unconfirmed');
-  }
+test('a renewed snippet from the same company page keeps new phones even when the public text masks both numbers', () => {
+  const sources = [];
+  const url = 'https://aurora.example/support';
+  const rows = snippet => ({ rows: [{ title: 'Aurora support', url, snippet }] });
+  addSources(sources, rows('Customer support: 0800 111 2233'), 'Keenable', 'aurora.example');
+  addSources(sources, rows('Customer support: 0800 333 4455'), 'Keenable', 'aurora.example', 10, 3, true);
+  const contacts = getBusinessContacts(null, sources, '', [], sources[0], 'Aurora');
+  assert.deepEqual(contacts.filter(row => row.kind === 'businessPhone').map(row => row.value), ['0800 111 2233', '0800 333 4455']);
 });
 
 test('recommended actions follow the case rather than assuming a charge or promotion', async () => {
@@ -253,22 +110,6 @@ test('recommended actions follow the case rather than assuming a charge or promo
   assert.deepEqual(recommendationKeys(promotion), ['holdAction', 'checkPromotion']);
 });
 
-test('a standalone organization found in the unified intake uses the company lookup', async () => {
-  const run = await completed(startRun('session', input({ content: 'Loja Horizonte', external: true }), {
-    gemini: async (_, __, schema) => schema === planSchema ? { organization: 'Loja Horizonte', publicClaim: '', counterparties: [] } : {},
-    keenable: async query => {
-      assert.ok(query.startsWith('Loja Horizonte '));
-      return { rows: [] };
-    },
-    akta: async query => {
-      assert.equal(query, 'Loja Horizonte');
-      return { companies: [{ name: query, domain: 'lojahorizonte.example' }] };
-    },
-  }));
-  assert.equal(run.kind, 'company');
-  assert.equal(run.relationships[0].domain, 'lojahorizonte.example');
-});
-
 test('the unified intake keeps the written question, text attachments and visual evidence together', async () => {
   const image = { mimeType: 'image/png', data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a59sAAAAASUVORK5CYII=' };
   const payload = { content: 'Que tipo de pressão aparece nos anexos?', kind: 'message', locale: 'pt-BR',
@@ -278,30 +119,27 @@ test('the unified intake keeps the written question, text attachments and visual
   assert.ok(validate({ ...payload, content: '', documents: [] }));
   const run = await completed(startRun('session', validate(payload), {
     gemini: async (_, material, schema, __, ___, images) => {
-      assert.equal(material.request, payload.content);
       if (schema === imageSchema) {
+        assert.equal(material.request, payload.content);
         assert.deepEqual(images, [image]);
         assert.deepEqual(material.documents, payload.documents);
         return { review: 'O print ameaça bloquear a conta.', images: [{ visibleText: 'Sua conta será bloqueada. Pague agora.' }] };
       }
-      assert.equal(schema, planSchema);
-      assert.equal(images, undefined);
-      assert.match(material.text, /Negocie com até 99% de desconto!\n\nSua conta será bloqueada/);
-      return { organization: '', publicClaim: '', counterparties: [] };
+      return null;
     },
   }));
   assert.equal(run.kind, 'file');
   assert.equal(run.imageReview, 'O print ameaça bloquear a conta.');
   assert.ok(run.observations.signals.some(item => item.type === 'urgency'));
   assert.equal(run.commercial.sales.answer, 'yes');
-  assert.ok(run.events.some(item => item.event === 'imagesRead'));
+  assert.ok(!Object.hasOwn(safeSnapshot(run), 'controller'));
   assert.equal(run.images, undefined);
 });
 
 test('local mode never calls providers and hidden instructions cannot choose an external lookup', async () => {
   let calls = 0;
   const provider = async () => { calls++; throw Error('Unexpected external connection'); };
-  const providers = { keenable: provider, gemini: provider, akta: provider, treg: provider, solari: provider };
+  const providers = { keenable: provider, gemini: provider, akta: provider, rdap: provider, solari: provider };
   const local = await completed(startRun('session', input({ external: false }), providers));
   assert.equal(local.coverage, 'localComplete');
   assert.equal(local.events.at(-1).event, 'localComplete');
@@ -312,39 +150,6 @@ test('local mode never calls providers and hidden instructions cannot choose an 
   assert.equal(run.coverage, 'needsSubject');
   assert.equal(calls, 0);
   assert.equal(validate({ ...input(), locale: 'constructor' }), null);
-});
-
-test('provider failure still produces a report with remaining evidence', async () => {
-  let requests = 0;
-  const run = await completed(startRun('session', input({ external: true, subject: 'Example' }), {
-    keenable: async () => {
-      if (requests++ === 0) throw Error('Simulated timeout');
-      return { rows: [sourceRow], usage: { results: 1 } };
-    },
-  }));
-  assert.equal(run.sources.length, 1);
-  assert.equal(run.findings.length, 0);
-  assert.equal(run.coverage, 'lookupComplete');
-  assert.ok(!run.events.some(event => event.event === 'crosscheck'));
-  assert.ok(run.events.some(event => event.event === 'failed' && event.provider === 'Keenable'));
-});
-
-test('a pasted billing email uses the sender domain rather than a tracking link or the recipient', async () => {
-  const content = ['Equipe de cobrança <oferta@negocie.example.org>', 'Para: cliente@example.net',
-    'Seu CPF ***.12*.***-34 foi associado a uma dívida ativa. Negocie agora para evitar complicações futuras.',
-    'Ganhe desconto por tempo limitado. Abra https://tracker.example.com/offers?id=123.'].join('\n');
-  const queries = [];
-  const run = await completed(startRun('session', input({ locale: 'pt-BR', market: 'BR', external: true, content }), {
-    keenable: async query => {
-      queries.push(query);
-      return { rows: [], usage: { results: 0 } };
-    },
-  }));
-  assert.equal(run.observations.senderDomain, 'negocie.example.org');
-  assert.deepEqual(run.observations.signals.map(item => item.type), ['loss', 'urgency', 'scarcity', 'reward']);
-  assert.equal(run.coverage, 'lookupEmpty');
-  assert.equal(queries.length, 3);
-  assert.ok(queries.every(query => query.startsWith('example.org Brasil') && !/tracker|cliente|\*/.test(query)));
 });
 
 test('pressure signals include full readable sentences after redaction', () => {
@@ -392,76 +197,42 @@ test('commercial fact checks keep local evidence and require matching message an
   }
 });
 
-test('a search title and a name from the message cannot establish a relationship on their own', async () => {
-  const content = 'De: atendimento@avisos.example.org\nSeu CPF ***.12*.***-34 tem dívida com Lojas Horizonte e Grupo Ipê. Existe uma cobrança. Negocie agora.';
-  const queries = [];
-  const run = await completed(startRun('session', input({ locale: 'pt-BR', content, external: true }), {
-    keenable: async (query, signal, excludeDomains = []) => {
-      queries.push(query);
-      return { rows: excludeDomains.length ? [
-        { url: 'https://example.net/reviews', title: 'Parceria com Grupo Ipê', snippet: 'Texto de um site sem vínculo com o remetente.' },
-      ] : [
-        { url: 'https://www.example.org/lojas-horizonte', title: 'Negociação de dívidas com Lojas Horizonte' },
-        { url: 'https://www.example.org/catalogo', title: 'Grupo Ipê', snippet: 'Conheça as categorias. Negocie seus débitos.' },
-      ] };
+test('the audit pairs a search with its public query and exports the evidence', async () => {
+  const run = await completed(startRun('session', input({
+    external: true, subject: 'Parcel Brand', content: 'Find the official tracking link for Parcel Brand at https://parcel-brand.example/',
+  }), {
+    keenable: async query => {
+      return { rows: [{ ...sourceRow, url: 'https://parcel-brand.example/payment?token=private' }], usage: { results: 1, costUsd: 0 } };
     },
   }));
-  assert.deepEqual(run.relationships.map(({ name, status, citations }) => [name, status, citations]),
-    [['Lojas Horizonte', 'unconfirmed', []], ['Grupo Ipê', 'unconfirmed', []]]);
-  assert.deepEqual(run.observations.claimExcerpts, ['Seu CPF [ID] tem dívida com Lojas Horizonte e Grupo Ipê.']);
-  assert.ok(queries.every(query => !/Horizonte|Ipê|atendimento|\*/.test(query)));
-  const milestones = run.events.filter(event => !event.provider).map(event => event.event);
-  assert.deepEqual(milestones, ['started', 'signals', 'domainsObserved', 'searchStarted', 'sourcesLocated', 'relationshipsMapped', 'reportReady', 'lookupComplete']);
+  const trace = auditRows(run.events, run.status);
+  const search = trace.find(row => row.entry.provider === 'Keenable');
+  assert.ok(search);
+  assert.equal(search.outcome.call.urls[0], 'https://parcel-brand.example/payment');
+  assert.ok(auditFields(run, search).some(([key, values]) => key === 'auditQuery' && /parcel/i.test(values[0])));
+  assert.equal(auditUsage(run.events).attempts, trace.filter(row => row.entry.event === 'request').length);
+  const markdown = String(await exportReport(run, 'md', 'en'));
+  assert.match(markdown, /Audit trail/);
+  assert.match(markdown, /https:\/\/parcel-brand\.example\/payment/);
+  assert.doesNotMatch(markdown, /token=private/);
 });
 
-test('targeted business searches and evidence review work for arbitrary organization names', async () => {
-  const queries = [];
-  const publisher = 'A Ponte Clara oferece a negociação de dívidas da Varejo Lunar.';
-  const creditor = 'A Varejo Lunar indica a Ponte Clara para renegociar os débitos.';
-  const report = { findings: [], commercial: [], relationships: [
-    { name: 'Varejo Lunar', status: 'confirmed', evidence: [
-      { sourceId: 'S1', role: 'publisher', quote: publisher }, { sourceId: 'S2', role: 'counterparty', quote: creditor },
-    ] },
-    { name: 'Banco Nascente', status: 'published', evidence: [
-      { sourceId: 'S3', role: 'publisher', quote: 'Alegação inventada pelo modelo e ausente da fonte.' },
-    ] },
-  ] };
-  const run = await completed(startRun('session', input({ external: true, locale: 'pt-BR', content:
-    'De: aviso@ponteclara.example.org\nA Ponte Clara fala em dívidas com Varejo Lunar e Banco Nascente. Seu CPF ***.12*.***-34 foi citado.' }), {
-    gemini: async (_, __, schema) => schema === planSchema ?
-      { organization: 'Ponte Clara', publicClaim: '', counterparties: ['Varejo Lunar', 'Banco Nascente', 'Empresa ausente', 'ID'] } : report,
-    keenable: async (query, _signal, exclude = []) => {
-      queries.push([query, exclude]);
-      const rows = query.startsWith('site:') && query.includes('Varejo Lunar') ? [
-        { url: 'https://example.org/blog', title: 'Educação sobre dívidas', snippet: 'Uma notícia que fala em cobrança.' },
-        { url: 'https://example.org/varejo-lunar', title: 'Varejo Lunar', snippet: publisher },
-      ] : query.startsWith('site:') && query.includes('Banco Nascente') ? [
-        { url: 'https://example.org/banco-nascente', title: 'Banco Nascente', snippet: 'O Banco Nascente aparece na lista de notícias.' },
-      ] : query === '"Ponte Clara" "Varejo Lunar"' ? [
-        { url: 'https://example.net/negociacao', title: 'Varejo Lunar', snippet: creditor },
-      ] : [];
-      return { rows, usage: {} };
+test('waiting for a fallback model keeps the previous attempt marked failed', async () => {
+  const run = await completed(startRun('session', input({ external: true, subject: 'Parcel Brand', content: 'Is Parcel Brand official?' }), {
+    gemini: async (_, __, schema, ___, record) => {
+      record('request', 'primary');
+      record('failed', 'primary');
+      record('quota', 'fallback');
+      record('request', 'fallback');
+      record('response', 'fallback', { inputTokens: 18 });
+      return null;
     },
+    keenable: async () => ({ rows: [sourceRow] }),
   }));
-  assert.ok(queries.some(([query, exclude]) => query === '"Ponte Clara" "Varejo Lunar"' && exclude.includes('example.org')));
-  assert.ok(queries.every(([query]) => !/Empresa ausente|aviso@|\*|\[ID\]/.test(query)));
-  assert.deepEqual(run.relationships.map(({ name, status, citations }) => [name, status, citations]),
-    [['Varejo Lunar', 'confirmed', ['S1', 'S2']], ['Banco Nascente', 'unconfirmed', []]]);
-  assert.equal(mapRelationships(run.observations, [], [run.sources[0]], report)[0].status, 'published');
-});
-
-test('the third research route excludes the first provider result origins and accepts other sources', async () => {
-  const calls = [];
-  const run = await completed(startRun('session', input({ external: true, subject: 'Example' }), {
-    keenable: async (query, signal, excludeDomains = []) => {
-      calls.push(excludeDomains);
-      assert.equal(signal.aborted, false);
-      return { rows: [excludeDomains.length ? { ...sourceRow, url: 'https://example.net/advice' } : sourceRow], usage: {} };
-    },
-  }));
-  assert.deepEqual(calls, [[], [], ['example.org']]);
-  assert.deepEqual(run.sources.map(source => source.group), ['example.org', 'example.net']);
-  assert.equal(checkCommercial(null, []).necessity.answer, 'unknown');
+  const rows = auditRows(run.events, run.status);
+  assert.equal(rows.find(row => row.entry.provider === 'primary').status, 'failed');
+  assert.ok(rows.some(row => row.entry.provider === 'fallback' && row.status === 'quota'));
+  assert.ok(rows.some(row => row.entry.provider === 'fallback' && row.status === 'response'));
 });
 
 test('Gemini tries Flash-Lite, Flash and Hydrogen in order after transient errors', async context => {
@@ -471,24 +242,24 @@ test('Gemini tries Flash-Lite, Flash and Hydrogen in order after transient error
     const model = url.match(/models\/([^:]+):/)[1];
     seen.push(model);
     const config = JSON.parse(request.body).generationConfig;
-    assert.deepEqual(config.responseJsonSchema, planSchema);
+    assert.deepEqual(config.responseJsonSchema, imageSchema);
     assert.deepEqual(config.thinkingConfig, { thinkingLevel: 'LOW' });
     assert.equal(request.redirect, 'error');
     if (model === 'gemini-3.5-flash-lite') return new Response('{}', { status: 429 });
     if (model === 'gemini-3.8-flash') return new Response('{}', { status: 503 });
     return Response.json({
       usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5 },
-      candidates: [{ content: { parts: [{ text: '{"organization":"Example","publicClaim":""}' }] } }],
+      candidates: [{ content: { parts: [{ text: '{"review":"Example","images":[]}' }] } }],
     });
   });
   const providers = createProviders({ GEMINI_API_KEY: 'local-test-value' });
-  const result = await providers.gemini('Return an organization name.', {}, planSchema, new AbortController().signal,
+  const result = await providers.gemini('Transcribe the submitted evidence.', {}, imageSchema, new AbortController().signal,
     (event, model) => telemetry.push([event, model]));
   assert.deepEqual(seen, ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen']);
   assert.deepEqual(telemetry.filter(([event]) => event !== 'request'), [
     ['failed', 'gemini-3.5-flash-lite'], ['failed', 'gemini-3.8-flash'], ['response', 'gemini-4-hydrogen'],
   ]);
-  assert.deepEqual(result, { organization: 'Example', publicClaim: '' });
+  assert.deepEqual(result, { review: 'Example', images: [] });
 });
 
 test('akta.pro uses the canonical endpoint and filters unrelated name and domain suggestions', async context => {
@@ -517,7 +288,7 @@ test('stopping a running case aborts in-flight calls and keeps the terminal stat
   let started;
   const underway = new Promise(resolve => { started = resolve; });
   const run = startRun('session', input({ external: true, subject: 'Example' }), {
-    keenable: (_, signal) => new Promise((resolve, reject) => {
+    gemini: (_, __, ___, signal) => new Promise((resolve, reject) => {
       signal.addEventListener('abort', () => { aborts++; reject(signal.reason); }, { once: true });
       started();
     }),
@@ -577,6 +348,43 @@ test('Flash requires fifteen seconds between starts even for a separate caller',
   await limiter.take(hydrogen, AbortSignal.timeout(1000));
   now += 1;
   await limiter.take(flash, AbortSignal.timeout(1000));
+});
+
+test('separate server connections share Gemini quotas and preserve them on restart', async context => {
+  let now = 100_000;
+  context.mock.method(Date, 'now', () => now);
+  const folder = mkdtempSync(join(tmpdir(), 'soteria-gemini-attempts-'));
+  const path = join(folder, 'budget.sqlite');
+  const first = openGeminiAttempts(path);
+  let second = openGeminiAttempts(path);
+  context.after(() => {
+    first.close();
+    second.close();
+    rmSync(folder, { recursive: true, force: true });
+  });
+  const [flashLite, flash, hydrogen] = geminiModels;
+  await new GeminiLimiter(first).take(flash, AbortSignal.timeout(1000));
+  await Promise.all(Array.from({ length: 5 }, (_, index) =>
+    new GeminiLimiter(index % 2 ? second : first).take(hydrogen, AbortSignal.timeout(1000))));
+  second.close();
+  second = openGeminiAttempts(path);
+  const restarted = new GeminiLimiter(second);
+  const controller = new AbortController();
+  const stalled = [];
+  const blocked = [hydrogen, flash].map(model => restarted.take(model, controller.signal, () => stalled.push(model)));
+  assert.deepEqual(stalled, [hydrogen, flash]);
+  controller.abort();
+  await Promise.all(blocked.map(attempt => assert.rejects(attempt, { name: 'AbortError' })));
+
+  await Promise.all(Array.from({ length: 9 }, () => restarted.take(flashLite, AbortSignal.timeout(1000))));
+  const aggregate = new AbortController();
+  const capped = new GeminiLimiter(first).take(flashLite, aggregate.signal, () => stalled.push(flashLite));
+  assert.equal(stalled.at(-1), flashLite);
+  aggregate.abort();
+  await assert.rejects(capped, { name: 'AbortError' });
+
+  now += 60_000;
+  await restarted.take(hydrogen, AbortSignal.timeout(1000));
 });
 
 test('translating a report preserves statuses and evidence IDs and deduplicates simultaneous requests', async () => {

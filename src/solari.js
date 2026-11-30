@@ -17,9 +17,10 @@ export async function readPublicSource(url, signal, token, request, connect = co
   const bounded = AbortSignal.any([signal, AbortSignal.timeout(16_000)]);
   const { data } = await request(endpoint, { signal: bounded, headers,
     body: { stealth: false, captcha: false, recording: false, timeoutSeconds: 60 } });
+  const sessionId = typeof data?.sessionId === 'string' ? data.sessionId.trim() : '';
   let browser;
   try {
-    if (typeof data?.id !== 'string' || typeof data.cdpEndpoint !== 'string') throw new Error('Invalid Solari session');
+    if (!sessionId || typeof data.cdpEndpoint !== 'string') throw new Error('Invalid Solari session');
     const cdp = new URL(data.cdpEndpoint);
     if (cdp.protocol !== 'wss:' || cdp.host !== 'api.getsolari.com' || !cdp.pathname.startsWith('/cdp/')) throw new Error('Invalid Solari connection');
     browser = await connect({ browserWSEndpoint: cdp.href, protocolTimeout: 6_000 });
@@ -42,8 +43,8 @@ export async function readPublicSource(url, signal, token, request, connect = co
   } finally {
     try { await browser?.disconnect(); }
     finally {
-      if (typeof data?.id === 'string' && data.id) {
-        await request(`${endpoint}/${encodeURIComponent(data.id)}`, { method: 'DELETE', headers, signal: AbortSignal.timeout(4_000) }).catch(() => {});
+      if (sessionId) {
+        await request(`${endpoint}/${encodeURIComponent(sessionId)}`, { method: 'DELETE', headers, signal: AbortSignal.timeout(4_000) }).catch(() => {});
       }
     }
   }

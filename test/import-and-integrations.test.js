@@ -8,7 +8,6 @@ import { extractDocuments, validBinaryDocuments } from '../src/documents.js';
 import { lookupCompany, registryQuery } from '../src/fileclerk.js';
 import { createHistory } from '../src/history.js';
 import { startRun, validate } from '../src/investigation.js';
-import { createProviders } from '../src/providers.js';
 import { allowSourceNavigation, readPublicSource } from '../src/solari.js';
 
 function samplePdf() {
@@ -67,14 +66,7 @@ test('a completed case survives reopening the database and remains scoped to its
 
 test('the UK registry lookup accepts a number with no search subject and rejects ambiguous names', async () => {
   const input = validate({ content: '00445790', kind: 'message', locale: 'en', market: 'GB', external: true });
-  const url = 'https://find-and-update.company-information.service.gov.uk/company/00445790';
-  const run = await new Promise(resolve => startRun('owner', input, { fileclerk: async query => {
-    assert.equal(query, '00445790');
-    return { records: [{ name: 'TESCO PLC', number: query, status: 'active', url }] };
-  } }, resolve));
-  assert.equal(run.coverage, 'lookupComplete');
-  assert.equal(run.sources[0].url, url);
-  assert.equal(run.registryRecords[0].sourceId, run.sources[0].id);
+  assert.equal(registryQuery('GB', '', input.content), '00445790');
   assert.equal(registryQuery('US', 'Tesco PLC', input.content), '');
   const exact = { company_name: 'Duplicate Ltd', company_number: '12345678', match: 'exact' };
   const result = await lookupCompany('Duplicate Ltd', new AbortController().signal, async target => {
@@ -98,7 +90,7 @@ test('Solari restricts requests to read-only same-origin navigation and closes a
   let disconnected = false;
   await assert.rejects(readPublicSource(source.href, new AbortController().signal, 'test-solar-key', async (url, options) => {
     requests.push([url, options.method, options.body]);
-    return { data: { id: 'test-session', cdpEndpoint: 'wss://api.getsolari.com/cdp/test' } };
+    return { data: { sessionId: 'test-session', cdpEndpoint: 'wss://api.getsolari.com/cdp/test' } };
   }, async () => ({ disconnect: () => { disconnected = true; }, newPage: async () => ({
     setJavaScriptEnabled: enabled => assert.equal(enabled, false), setBypassServiceWorker() {}, setRequestInterception() {}, on() {},
     goto: async () => { throw new Error('Navigation failed'); },
@@ -106,20 +98,4 @@ test('Solari restricts requests to read-only same-origin navigation and closes a
   assert.deepEqual(requests[0][2], { stealth: false, captcha: false, recording: false, timeoutSeconds: 60 });
   assert.deepEqual(requests[1].slice(0, 2), ['https://api.getsolari.com/sessions/test-session', 'DELETE']);
   assert.equal(disconnected, true);
-});
-
-test('Treg is optional and enforces a free route on every request', async t => {
-  const fetch = globalThis.fetch;
-  t.after(() => { globalThis.fetch = fetch; });
-  globalThis.fetch = async (url, options) => {
-    assert.equal(url, 'https://treg.to/call/treg.web.search');
-    assert.equal(options.headers['x-treg-route-max-cost'], '0');
-    assert.equal(options.headers['x-treg-route-waterfall'], '0');
-    return Response.json({ output: { results: [{ title: 'Public source', url: 'https://example.gov.uk/' }] } },
-      { headers: { 'x-treg-cost-micro': '0' } });
-  };
-  assert.equal(createProviders({}).treg, null);
-  const result = await createProviders({ TREG_API_TOKEN: 'test-token' }).treg('Official public record', new AbortController().signal);
-  assert.equal(result.usage.costUsd, 0);
-  assert.equal(result.rows.length, 1);
 });

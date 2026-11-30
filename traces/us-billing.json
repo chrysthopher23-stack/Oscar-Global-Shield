@@ -1,0 +1,152 @@
+{
+  "description": "English demonstration, US market. A fictional billing notice requests a security code. This is the event log of the completed investigation, with public evidence links. Session identifiers and account usage details are omitted.",
+  "locale": "en",
+  "market": "US",
+  "status": "completed",
+  "modelReview": false,
+  "events": [
+    {
+      "at": "2026-11-30T13:38:17.893Z",
+      "event": "started"
+    },
+    {
+      "at": "2026-11-30T13:38:17.903Z",
+      "event": "signals"
+    },
+    {
+      "at": "2026-11-30T13:38:17.906Z",
+      "event": "domainsObserved"
+    },
+    {
+      "at": "2026-11-30T13:38:17.906Z",
+      "event": "searchStarted"
+    },
+    {
+      "at": "2026-11-30T13:38:17.906Z",
+      "event": "request",
+      "provider": "Keenable",
+      "callId": 5,
+      "reason": "businessContacts",
+      "query": "site:paypal.com contact customer service phone WhatsApp email registered address company registration"
+    },
+    {
+      "at": "2026-11-30T13:38:17.908Z",
+      "event": "request",
+      "provider": "RDAP",
+      "callId": 6,
+      "reason": "rdap",
+      "query": "paypal.com"
+    },
+    {
+      "at": "2026-11-30T13:38:18.269Z",
+      "event": "response",
+      "provider": "Keenable",
+      "callId": 5,
+      "urls": [
+        "https://paypal.com/sm/about",
+        "https://paypal.com/in/cshelp/article/how-do-i-contact-paypal-customer-service--help378",
+        "https://paypal.com/uk/smarthelp/contact-us",
+        "https://paypal.com/de/webapps/mpp/imprint",
+        "https://paypal.com/in/webapps/mpp/customer-support",
+        "https://paypal.com/dm/smarthelp/contact-us",
+        "https://paypal.com/sm/smarthelp/contact-us/complaints",
+        "https://paypal.com/sg/selfhelp/contact/call",
+        "https://paypal.com/lc/webapps/mpp/contact-us",
+        "https://paypal.com/be/selfhelp/contact/email/t_s"
+      ],
+      "resultCount": 10
+    },
+    {
+      "at": "2026-11-30T13:38:18.429Z",
+      "event": "response",
+      "provider": "RDAP",
+      "callId": 6
+    },
+    {
+      "at": "2026-11-30T13:38:18.431Z",
+      "event": "followup"
+    },
+    {
+      "at": "2026-11-30T13:38:18.431Z",
+      "event": "request",
+      "provider": "Keenable Fetch",
+      "callId": 10,
+      "reason": "auditRead"
+    },
+    {
+      "at": "2026-11-30T13:38:18.715Z",
+      "event": "response",
+      "provider": "Keenable Fetch",
+      "callId": 10,
+      "urls": [
+        "https://paypal.com/in/cshelp/article/how-do-i-contact-paypal-customer-service--help378",
+        "https://paypal.com/be/selfhelp/contact/email/t_s"
+      ],
+      "resultCount": 2
+    },
+    {
+      "at": "2026-11-30T13:38:18.715Z",
+      "event": "sourcesLocated"
+    },
+    {
+      "at": "2026-11-30T13:38:18.719Z",
+      "event": "factsReviewed"
+    },
+    {
+      "at": "2026-11-30T13:38:18.719Z",
+      "event": "reportReady"
+    },
+    {
+      "at": "2026-11-30T13:38:18.719Z",
+      "event": "reviewCompleteWithGaps"
+    }
+  ],
+  "findings": [
+    {
+      "claim": "Domain registration · paypal.com",
+      "explanation": "1999-07-15",
+      "status": "confirmed",
+      "citations": [
+        "S9"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "url": "https://paypal.com/in/cshelp/article/how-do-i-contact-paypal-customer-service--help378"
+    },
+    {
+      "id": "S2",
+      "url": "https://paypal.com/uk/smarthelp/contact-us"
+    },
+    {
+      "id": "S3",
+      "url": "https://paypal.com/in/webapps/mpp/customer-support"
+    },
+    {
+      "id": "S4",
+      "url": "https://paypal.com/dm/smarthelp/contact-us"
+    },
+    {
+      "id": "S5",
+      "url": "https://paypal.com/sm/smarthelp/contact-us/complaints"
+    },
+    {
+      "id": "S6",
+      "url": "https://paypal.com/sg/selfhelp/contact/call"
+    },
+    {
+      "id": "S7",
+      "url": "https://paypal.com/lc/webapps/mpp/contact-us"
+    },
+    {
+      "id": "S8",
+      "url": "https://paypal.com/be/selfhelp/contact/email/t_s"
+    },
+    {
+      "id": "S9",
+      "url": "https://rdap.verisign.com/com/v1/domain/paypal.com"
+    }
+  ]
+}

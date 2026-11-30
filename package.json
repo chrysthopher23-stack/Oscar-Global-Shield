@@ -8,6 +8,7 @@
   },
   "scripts": {
     "start": "node --env-file-if-exists=.env src/server.js",
+    "refresh:tranco": "node scripts/refresh-tranco.js",
     "test": "node --test"
   },
   "dependencies": {
@@ -19,6 +20,7 @@
     "pdfjs-dist": "^6.5.438",
     "puppeteer": "^25.19.0",
     "saxes": "^6.0.0",
+    "tldts": "^7.6.3",
     "yauzl": "^3.4.0"
   }
 }

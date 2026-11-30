@@ -14,4 +14,4 @@
 
 Títulos, trechos e presença em resultados de busca têm valor limitado como prova. A conclusão factual exige evidência associada ao caso. Sinais como urgência e escassez, por si sós, indicam pressão. A identidade do remetente, a existência da empresa e a validade da cobrança são verificações distintas.
 
-O Keenable sem chave e o FileClerk usam as rotas públicas. O uso de uma chave pode consumir créditos conforme o plano. O Treg exige token e solicita teto zero por chamada. O Solari fica desligado por padrão. Quando habilitado, abre no máximo uma sessão por investigação após uma falha de leitura para uma fonte oficial selecionada. A navegação aceita apenas GET na origem da fonte, com JavaScript, gravação, resolução de CAPTCHA e modo furtivo desligados.
+O Keenable sem chave e o FileClerk usam as rotas públicas. O uso de uma chave pode consumir créditos conforme o plano. O Solari fica desligado por padrão. Quando habilitado, abre no máximo uma sessão por investigação após uma falha de leitura para uma fonte oficial selecionada. A navegação aceita apenas GET na origem da fonte, com JavaScript, gravação, resolução de CAPTCHA e modo furtivo desligados.

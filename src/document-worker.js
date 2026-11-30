@@ -1,6 +1,6 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
-import { textLimit } from '../public/intake.js';
+import { textLimit } from '../shared/intake.js';
 
 const xmlLimit = 2_000_000;
 const zipEntryLimit = 300;
