@@ -1,4 +1,4 @@
-import { domainCopy, localizedFindings } from '../../shared/universal-copy.js';
+import { domainCopy, localizedFindings, reportAssessment } from '../../shared/universal-copy.js';
 import { locale, t } from '../ui/language.js';
 import { investigation } from './state.js';
 import { element, icon, sourceLink } from '../ui/dom.js';
@@ -8,7 +8,7 @@ export function assessment(run) {
   if (run?.status !== 'completed' || !run.universal) return null;
   const identity = displayedIdentity(run);
   if (identity) return { ...run.universal, verdict_headline: identity.title, recommended_action: identity.action };
-  return run.locale === locale ? run.universal : null;
+  return reportAssessment(run, locale);
 }
 export const riskColor = ({ risk_level }) => risk_level === 'HIGH' ? 'risk-high' : risk_level === 'MEDIUM' ? 'risk-medium' : 'risk-low';
 export const assessmentTitle = (run, verdict) => displayedIdentity(run)?.title || [

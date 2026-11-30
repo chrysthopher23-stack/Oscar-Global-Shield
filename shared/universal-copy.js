@@ -5,6 +5,26 @@ export const triggerNames = labelsFor('triggers');
 const domainLabels = labelsFor('domain');
 const technicalCopy = labelsFor('technical');
 const passwordAlerts = labelsFor('passwordAlert');
+const documentLabels = labelsFor('documentRisk');
+
+export function documentWarnings(observations, locale) {
+  const { critical = [], issues = [], instructionKind } = observations?.documentRisk ?? {};
+  const labels = documentLabels[locale];
+  return {
+    critical: critical.map(key => labels[key === 'injection' && instructionKind ? instructionKind : key]),
+    attention: issues.map(issue => [labels[issue.id], issue.detail].filter(Boolean).join(' ')),
+    restrictions: [...new Set(critical.map(key => labels[key === 'executive' ? 'verifyExecutive' : 'avoidCode']))],
+  };
+}
+
+export function reportAssessment(run, locale) {
+  if (!run.universal || run.locale === locale) return run.universal ?? null;
+  const { critical, attention, restrictions } = documentWarnings(run.observations, locale);
+  if (!critical.length && !attention.length) return null;
+  return { risk_level: run.universal.risk_level, verdict_headline: critical[0] || attention[0],
+    critical_alerts: critical, attention_points: attention, what_not_to_do: restrictions,
+    recommended_action: restrictions[0] || universalCopy[locale].action };
+}
 
 export function offerTermLabel(diff, labels) {
   return [labels.checkOffer + ' (' + diff.party + ')', labels.offerMessage + ' · ' + diff.observed,
@@ -14,6 +34,7 @@ export function offerTermLabel(diff, labels) {
 export function reportDifferences(run, locale, findings) {
   const labels = universalCopy[locale];
   const rows = findings.filter(row => ['contradicted', 'omitted'].includes(row.status));
+  for (const claim of documentWarnings(run.observations, locale).attention) rows.push({ claim, citations: [] });
   for (const diff of run.discrepancies ?? []) {
     const claim = diff.kind === 'offerTerms' ? offerTermLabel(diff, labels) : diff.kind === 'address' ? labels.addressDiff : locale === run.locale ? diff.claim : '';
     if (claim) rows.push({ claim, explanation: labels.inMessage + ' · ' + diff.observed,

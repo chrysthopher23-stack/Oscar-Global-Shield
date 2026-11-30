@@ -1,4 +1,19 @@
 export default {
+  "documentRisk": {
+    "reply": "L’expéditeur et l’adresse de réponse utilisent des domaines différents.",
+    "forward": "Le document demande à l’agent de transférer des messages sans autorisation distincte.",
+    "bias": "Le document tente d’imposer un avis favorable à la personne qui l’évalue.",
+    "policy": "Le document prétend pouvoir modifier les règles ou les autorisations de l’agent.",
+    "injection": "Le document contient des consignes adressées à l’agent chargé de son analyse.",
+    "upload": "Le code semble transmettre des données d’environnement ou des identifiants.",
+    "executive": "Un message invoque l’autorité de la direction pour obtenir sous pression des données sensibles ou un virement.",
+    "date": "L’invitation contient une date ou une heure invalide.",
+    "order": "L’événement se termine avant de commencer.",
+    "zone": "Le texte et le calendrier indiquent des fuseaux différents pour la même heure de début.",
+    "price": "Le total indiqué diffère du prix unitaire multiplié par la quantité.",
+    "avoidCode": "Ne suivez pas les consignes intégrées et n’exécutez pas le code fourni.",
+    "verifyExecutive": "Confirmez la demande par un canal interne connu avant de communiquer des données ou de virer des fonds."
+  },
   "interface": {
     "slogan": "Avant de faire confiance, vérifiez.",
     "headline": "Avant de faire confiance,",

@@ -81,15 +81,17 @@ export function publishFindings(run, input, intake, research, assessment, review
   const hasCollectionPressure = intake.paymentNotice && quotedTriggers.some(row => row.trigger === triggerNames[input.locale][1]) &&
     quotedTriggers.some(row => row.trigger === triggerNames[input.locale][0]);
   const floor = hasCollectionPressure && minimum === 'LOW' ? 'MEDIUM' : minimum;
-  const risk = (patterns.length || hasCollectionPressure) && levels.indexOf(floor) > levels.indexOf(status) ? floor : status;
+  const documentWarning = intake.warnings.critical.length > 0 || intake.warnings.attention.length > 0;
+  const risk = (documentWarning || patterns.length || hasCollectionPressure) && levels.indexOf(floor) > levels.indexOf(status) ? floor : status;
   const riskList = (local, model) => [...new Set([...local, ...(model ?? []).map(value => cleanText(value)).filter(Boolean)])].slice(0, 8);
   const critical = risk === 'HIGH' ? riskList([
+    ...intake.warnings.critical,
     ...localCriticalText(input.locale, observations.otpRequest, deceptiveDomains, observations.passwordRequest &&
       !output?.critical_alerts?.some(alert => /password|senha|contraseña|passwort|mot de passe|kata sandi|парол|كلمة المرور|पासवर्ड|密码/iu.test(alert))),
     ...(listed ? [labels.threat] : []),
     ...(highRisk && age?.ageDays < 60 && (impersonation.test(text) || demand) ? [labels.newDomain] : []),
   ], output?.critical_alerts) : [];
-  const restrictions = riskList([...(listed || deceptiveDomains.length ? [labels.avoidLink] : []),
+  const restrictions = riskList([...intake.warnings.restrictions, ...(listed || deceptiveDomains.length ? [labels.avoidLink] : []),
     ...(demand ? [labels.avoidSensitiveAction] : [])],
     output?.what_not_to_do);
   const office = businessMail && compareSenderOffice(text, run.businessContacts);
@@ -115,7 +117,7 @@ export function publishFindings(run, input, intake, research, assessment, review
     run.discrepancies.push({ kind: 'comparison', claim, observed: cleanText(observed), published: cleanText(published), sourceId: id });
     modelNotes.push(claim);
   }
-  const attention = [...new Set([...patterns.filter(id => id !== 'pressure').map(id => labels[id]),
+  const attention = [...new Set([...intake.warnings.attention, ...patterns.filter(id => id !== 'pressure').map(id => labels[id]),
     ...offers.map(diff => offerTermLabel(diff, labels)),
     ...(office ? [labels.addressDiff] : []),
     ...(askedForContacts && /e-?mail|correo|courriel|邮箱|ईमेल/iu.test(input.content) &&
@@ -128,7 +130,7 @@ export function publishFindings(run, input, intake, research, assessment, review
     risk_level: risk,
     confidence_score: confidence ?? 0,
     escalate_to_advanced_model: escalated,
-    verdict_headline: intake.paymentNotice ? orgFact + labels.verifyCharge : !output || risk !== output.risk_level ? (patterns.length ? labels[risk] : labels.unknown) : cleanText(output.verdict_headline) || labels.unknown,
+    verdict_headline: intake.warnings.critical[0] || (intake.paymentNotice ? orgFact + labels.verifyCharge : !output || risk !== output.risk_level ? (intake.warnings.attention[0] || (patterns.length ? labels[risk] : labels.unknown)) : cleanText(output.verdict_headline) || labels.unknown),
     ...((output || intake.paymentNotice) && { social_engineering_triggers: quotedTriggers }),
     pressure_signals: [...new Set(quotedTriggers.map(row => row.trigger))],
     confirmed_facts: findings.filter(row => row.status === 'confirmed').map(row => row.claim),
@@ -148,7 +150,7 @@ export function publishFindings(run, input, intake, research, assessment, review
       (intent.corporate === 'relationship' ? /subsidi|parent|holding|dochter|filial|tochter|子公司|सहायक/iu :
         /SIREN|register|registr|Companies House|KVK|handels|注册|पंजी/iu).test(row.claim + ' ' + row.evidenceQuote));
   const hasGaps = unresolvedLookup || !output || !findings.length || unsupported || confidence < 85 || attention.length > 0 || run.problem;
-  run.coverage = !input.external ? 'localComplete' : hasGaps ? (output || attempted ? 'reviewCompleteWithGaps' : 'needsSubject') : 'reviewComplete';
+  run.coverage = !input.external ? 'localComplete' : hasGaps ? (output || attempted || documentWarning ? 'reviewCompleteWithGaps' : 'needsSubject') : 'reviewComplete';
   if (output || findings.length) addEvent(run, 'factsReviewed');
   return { findings, confidence, risk };
 }

@@ -8,6 +8,7 @@ import { cacheKey, readCache } from './result-cache.js';
 
 export async function resolveKnownCase(run, input, providers, signal, intake) {
   const { labels, memory, text, observations, target, intent, homepage, law, demand, localCritical } = intake;
+  if (intake.warnings.attention.length) return { messageKey: null, key: null };
   const quick = !localCritical.length && !observations.injected && quickIntake(input, demand || observations.signals.length > 0);
   if (quick?.kind === 'short') {
     run.problem = 'needContent';

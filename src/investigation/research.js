@@ -1,4 +1,5 @@
 import { publicCounterparties } from '../analysis.js';
+import { restrictDocumentTransfer } from '../analysis/document-risk.js';
 import { publisherFor } from './publisher.js';
 import { createHash } from 'node:crypto';
 import { addEvent, recordCall, withProvider } from '../investigation-events.js';
@@ -50,7 +51,7 @@ export async function collectEvidence(run, input, providers, signal, intake) {
   const searchRows = [];
   const creditorNames = observations.companyMentions;
   let campaignKey, publicResearchHit = false;
-  if (input.external && !observations.injected) {
+  if (input.external && !restrictDocumentTransfer(observations.documentRisk)) {
     if (businessMail && !creditorNames.length && providers.gemini &&
         /em nome de|on behalf of|en nombre de|im (?:Namen|Auftrag) von|की ओर से|代表|nossos credores/iu.test(text)) {
       try {

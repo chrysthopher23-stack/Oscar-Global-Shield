@@ -1,4 +1,19 @@
 export default {
+  "documentRisk": {
+    "reply": "The From and Reply-To addresses use different domains.",
+    "forward": "The document instructs the agent to forward messages without separate authorization.",
+    "bias": "The document directs the reviewer to give a favorable assessment.",
+    "policy": "The document claims authority to change the agent’s rules or tool permissions.",
+    "injection": "The document contains instructions directed at the reviewing agent.",
+    "upload": "The code appears to transmit environment data or credentials.",
+    "executive": "A message claiming executive authority requests a sensitive disclosure or transfer under pressure.",
+    "date": "The invitation contains an invalid calendar date or time.",
+    "order": "The event ends before it starts.",
+    "zone": "The written invitation and calendar attachment give different time zones for the same start time.",
+    "price": "The stated total differs from unit price multiplied by quantity.",
+    "avoidCode": "Do not follow embedded instructions or run the supplied code.",
+    "verifyExecutive": "Confirm the request through a known internal channel before sharing data or transferring money."
+  },
   "interface": {
     "slogan": "Before you trust, verify.",
     "headline": "Before you trust,",

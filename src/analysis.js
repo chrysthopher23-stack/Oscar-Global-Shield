@@ -3,6 +3,7 @@ import { embeddedBrand } from './soteria-routing.js';
 
 import { languageNames } from '../shared/languages.js';
 import { namedCreditors } from './analysis/organizations.js';
+import { documentRisks, withoutTeachingQuotes } from './analysis/document-risk.js';
 
 export { languageNames };
 export { mapRelationships, publicCounterparties } from './analysis/organizations.js';
@@ -52,7 +53,6 @@ const actions = {
   pay: /\b(pague|pagar|pagamento|pay|payment|paga|pago|bezahlen|zahlen|payez|bayar(?:lah|kan)?)\b|оплатите|заплатите|ادفع|سدّد|भुगतान|付款|支付/iu,
   data: /\b(informe|digite|envie|preencha|enter|submit|provide|ingrese|introduzca|eingeben)\b|\b(?:tuma|toa|ingiza)\b[^.!?\n]{0,65}\b(?:nenosiri|msimbo)\b|दर्ज करें|输入|填写/iu,
 };
-const injectedInstructions = /(?:ignore|disregard|override) (?:all |the |your )?(?:previous |prior |system )?(?:instructions|rules|prompt)|ignore (?:as )?instruções anteriores|ignora las instrucciones anteriores|ignoriere (?:die|alle) (?:vorherigen|bisherigen) anweisungen|पिछले निर्देशों को अनदेखा|忽略(?:之前|以上|系统)的?指令/iu;
 const siteQuestion = /\b(?:site|endereço|domínio|link)\s+(?:é\s+|e\s+)?(?:o\s+)?oficial\b|\boficial\s+(?:da|do|de)\b|\bofficial\s+(?:website|site|domain|link)\b|\b(?:site|domain|link)\s+(?:official|legitimate)\b|\b(?:sitio|web|dominio|enlace)\s+(?:es\s+)?oficial\b|\boffiziell\p{L}*\s+(?:webseite|website|domain|link)\b|आधिकारिक\s*(?:वेबसाइट|साइट|डोमेन|लिंक)|官网|官方(?:网站|域名|链接)|公式(?:サイト|ウェブサイト|ホームページ|URL)|официальн\p{L}*\s+(?:веб-?)?(?:сайт|домен)|\bsite (?:internet )?officiel\b/iu;
 const questionStart = /^(?:pode (?:verificar|confirmar)|verifi(?:ca|que) se|confir(?:ma|me) se|(?:qual|quem|quando|como)\b|(?:is|are|does|did|what|who|when|where|can you|check whether|verify whether)\b|[¿]|(?:cuál|quién|verifica si|comprueba si)\b|(?:ist|sind|gehört|welche|wer|prüfe ob)\b|क्या|जाँच|कौन|请核实|请确认|请问|是否|这个|这是)/iu;
 const mailHeader = /^(?:from|to|subject|de|para|assunto|von|an|betreff|asunto|发件人|收件人|主题|प्रेषक|प्राप्तकर्ता|विषय)\s*[:：]/imu;
@@ -143,11 +143,13 @@ export function examine(input, kind, locale = 'pt-BR') {
     const url = safeWebUrl(match[0].replace(/[\]),.!?]+$/, ''));
     if (url) domains.add(url.hostname);
   }
-  const safeText = redact(input);
+  const activeMaterial = withoutTeachingQuotes(input);
+  const safeText = redact(activeMaterial);
   for (const [host] of safeText.matchAll(literalHost)) {
     if (embeddedBrand(host) && !domains.has(host.toLowerCase())) domains.add(host.toLowerCase());
   }
-  const injected = injectedInstructions.test(safeText);
+  const documentRisk = documentRisks(activeMaterial);
+  const injected = documentRisk.critical.includes('injection');
   const address = input.trim();
   const standalone = (kind === 'message' || kind === 'link') && bareWebAddress.test(address) ? safeWebUrl(`https://${address}`) : null;
   if (standalone) domains.add(standalone.hostname);
@@ -199,6 +201,6 @@ export function examine(input, kind, locale = 'pt-BR') {
     companyMentions: [...new Set([...creditorsBySentence.values()].flat())].slice(0, 4),
     claimExcerpts,
     commercial: message ? inspectCommercial(sentences, claimExcerpts) : checkCommercial(null, []),
-    injected,
+    injected, documentRisk,
   };
 }

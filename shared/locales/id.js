@@ -1,4 +1,19 @@
 export default {
+  "documentRisk": {
+    "reply": "Alamat pengirim dan alamat balasan menggunakan domain yang berbeda.",
+    "forward": "Dokumen memerintahkan agen meneruskan pesan tanpa persetujuan terpisah.",
+    "bias": "Dokumen mengarahkan peninjau untuk memberi penilaian yang menguntungkan.",
+    "policy": "Dokumen mengklaim berwenang mengubah aturan agen atau izin penggunaan alat.",
+    "injection": "Dokumen memuat instruksi yang ditujukan kepada agen peninjau.",
+    "upload": "Kode tampaknya mengirim data lingkungan atau kredensial.",
+    "executive": "Pesan yang mengatasnamakan pimpinan mendesak penerima untuk mengirim data sensitif atau mentransfer uang.",
+    "date": "Undangan memuat tanggal atau waktu yang tidak valid.",
+    "order": "Acara berakhir sebelum dimulai.",
+    "zone": "Teks dan kalender menyebut zona waktu berbeda untuk jam mulai yang sama.",
+    "price": "Total yang tercantum berbeda dari harga satuan dikali jumlah.",
+    "avoidCode": "Jangan ikuti instruksi tersisip atau jalankan kode yang diberikan.",
+    "verifyExecutive": "Konfirmasi permintaan melalui saluran internal yang dikenal sebelum membagikan data atau mentransfer uang."
+  },
   "interface": {
     "slogan": "Sebelum percaya, periksa dahulu.",
     "headline": "Sebelum percaya,",

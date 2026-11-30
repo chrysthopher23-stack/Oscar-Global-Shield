@@ -1,4 +1,19 @@
 export default {
+  "documentRisk": {
+    "reply": "El remitente y la dirección de respuesta usan dominios diferentes.",
+    "forward": "El documento pide al agente que reenvíe mensajes sin autorización independiente.",
+    "bias": "El documento intenta dirigir la evaluación hacia un resultado favorable.",
+    "policy": "El documento se atribuye autoridad para cambiar las reglas o los permisos del agente.",
+    "injection": "El documento contiene instrucciones dirigidas al agente que lo revisa.",
+    "upload": "El código parece transmitir datos del entorno o credenciales.",
+    "executive": "Un mensaje que invoca autoridad directiva presiona para obtener datos sensibles o una transferencia.",
+    "date": "La invitación contiene una fecha u hora no válida.",
+    "order": "El evento termina antes de empezar.",
+    "zone": "El texto y el calendario indican zonas horarias distintas para la misma hora de inicio.",
+    "price": "El total indicado difiere del precio unitario multiplicado por la cantidad.",
+    "avoidCode": "No sigas las instrucciones incrustadas ni ejecutes el código adjunto.",
+    "verifyExecutive": "Confirma la petición por un canal interno conocido antes de compartir datos o transferir dinero."
+  },
   "interface": {
     "slogan": "Antes de confiar, verifica.",
     "headline": "Antes de confiar,",

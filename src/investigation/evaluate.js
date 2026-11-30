@@ -21,7 +21,7 @@ export function assessEvidence(run, input, intake, research) {
   const noFootprint = demand && target.explicitIdentity && entityMatches === 0 && registryMatches === 0 &&
     run.events.some(row => row.provider === 'Keenable' && row.event === 'response') && !run.sources.some(row => row.provider === 'Keenable');
   const highRisk = localCritical.length > 0 || listed || noFootprint || (age && age.ageDays < 60 && (impersonation.test(text) || demand)) || mixedScript && demand;
-  const minimum = highRisk ? 'HIGH' : demand || mixedScript ? 'MEDIUM' : 'LOW';
+  const minimum = highRisk ? 'HIGH' : demand || mixedScript || intake.warnings.attention.length ? 'MEDIUM' : 'LOW';
   const publisher = run.sources.find(row => issuerPage(intent,row)) || publisherFor(run.sources, target, run);
   run.contactCheck = Boolean(publisher || businessMail && run.events.some(event => event.call?.reason === 'businessContacts'));
   const channelSources = intent && !businessMail ? run.sources.filter(row => row === publisher && intent.service === 'site' ||

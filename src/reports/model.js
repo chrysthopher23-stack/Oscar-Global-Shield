@@ -1,7 +1,7 @@
 import { dictionaries, formatUsage, milestones } from '../../shared/i18n.js';
 import { auditFields, auditRows } from '../../shared/audit.js';
 import { recommendationKeys, websiteVerdict } from '../../shared/recommendations.js';
-import { domainCopy, localizedFindings, popularityCopy, reportDifferences, socialRows, universalCopy } from '../../shared/universal-copy.js';
+import { domainCopy, localizedFindings, popularityCopy, reportAssessment, reportDifferences, socialRows, universalCopy } from '../../shared/universal-copy.js';
 
 export function makeReport(run, locale) {
   const labels = dictionaries[locale];
@@ -28,7 +28,7 @@ export function makeReport(run, locale) {
   if (findings.some(row => row.needsTranslation)) checks.unshift(line(t('otherLanguage')));
   if (localClaims.length && !findings.length && run.external) checks.push(line(t('claimPending')));
   const signals = socialRows(run, locale, t).map(({ label, excerpt }) => line(`${label} · ${excerpt}`));
-  const assessment = run.universal && run.locale === locale ? run.universal : null;
+  const assessment = reportAssessment(run, locale);
   if (!assessment?.social_engineering_triggers) for (const signal of assessment?.pressure_signals ?? []) signals.push(line(signal));
   if (run.observations.actions.length) signals.push(line(`${t('requestedActions')} · ${run.observations.actions.map(t).join(', ')}`));
   const relationships = run.relationships.flatMap(row => [

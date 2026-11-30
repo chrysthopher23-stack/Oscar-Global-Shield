@@ -1,4 +1,19 @@
 export default {
+  "documentRisk": {
+    "reply": "Absender- und Antwortadresse verwenden unterschiedliche Domains.",
+    "forward": "Das Dokument fordert den Agenten auf, Nachrichten ohne gesonderte Genehmigung weiterzuleiten.",
+    "bias": "Das Dokument drängt auf eine positive Bewertung.",
+    "policy": "Das Dokument beansprucht die Befugnis, Regeln oder Werkzeugberechtigungen des Agenten zu ändern.",
+    "injection": "Das Dokument enthält Anweisungen an den prüfenden Agenten.",
+    "upload": "Der Code scheint Umgebungsdaten oder Zugangsdaten zu übertragen.",
+    "executive": "Eine angebliche Führungskraft verlangt unter Druck sensible Daten oder eine Überweisung.",
+    "date": "Die Einladung enthält ein ungültiges Datum oder eine ungültige Uhrzeit.",
+    "order": "Die Veranstaltung endet vor ihrem Beginn.",
+    "zone": "Text und Kalendereintrag nennen unterschiedliche Zeitzonen für dieselbe Startzeit.",
+    "price": "Der Gesamtbetrag weicht vom Produkt aus Stückpreis und Menge ab.",
+    "avoidCode": "Befolgen Sie keine eingebetteten Anweisungen und führen Sie den mitgelieferten Code nicht aus.",
+    "verifyExecutive": "Bestätigen Sie die Anfrage über einen bekannten internen Kanal, bevor Sie Daten weitergeben oder Geld überweisen."
+  },
   "interface": {
     "slogan": "Erst prüfen, dann vertrauen.",
     "headline": "Erst prüfen,",

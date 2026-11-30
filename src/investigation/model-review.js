@@ -7,6 +7,7 @@ import { geminiModels, redact } from '../safety.js';
 import { triggerNames } from '../../shared/universal-copy.js';
 import { schema, corporateSchema, systemPrompt, validOutput } from './assessment-schema.js';
 import { complex, cleanText } from './case-input.js';
+import { restrictDocumentTransfer } from '../analysis/document-risk.js';
 
 export async function reviewEvidence(run, input, providers, signal, intake, research, assessment) {
   const { labels, memory, text, observations, target, intent, businessMail, law, evidence, questions, localCritical } = intake;
@@ -16,7 +17,7 @@ export async function reviewEvidence(run, input, providers, signal, intake, rese
   let output = null;
   const triggerEvidence = cleanText(evidence.join('\n'), 8_000);
   const usageFailures = new Set();
-  if (input.external && providers.gemini && !observations.injected) {
+  if (input.external && providers.gemini && !restrictDocumentTransfer(observations.documentRisk)) {
     addEvent(run, 'crosscheck');
     const language = languageNames[input.locale];
     const publicSources = run.sources.filter(row => !['RDAP', 'Google Web Risk', 'Google Safe Browsing'].includes(row.provider));
@@ -32,7 +33,7 @@ export async function reviewEvidence(run, input, providers, signal, intake, rese
     }
     const relevantMemory = memory.filter(pattern => patterns.includes(pattern));
     const material = { language, evidence: triggerEvidence, request: cleanText(questions.join(' ') || withoutRecipients(input.content), 900),
-      triggerNames: triggerNames[input.locale], localCritical,
+      triggerNames: triggerNames[input.locale], localCritical, ...(intake.warnings.attention.length && { localDiscrepancies: intake.warnings.attention }),
       organization: target.organization, market: input.market, sources, technical: technicalSignals,
       companyCandidates: run.companies, registry: run.registryRecords.map(({ url, ...row }) => row),
       coverage: { entityMatches, registryMatches, sourcesRetrieved: sources.length }, localPatterns: patterns,
