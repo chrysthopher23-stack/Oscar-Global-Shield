@@ -6,6 +6,10 @@ Antes de confiar, verifique.
 
 O **Oscar Global Shield** é um projeto do **Oscar Hive** para ajudar pessoas a verificar mensagens, links, documentos e cobranças suspeitas. A **Soteria**, agente de investigação digital do projeto, identifica tentativas de pressão, consulta fontes públicas quando autorizada e mostra a evidência que sustenta cada conclusão.
 
+**[Abrir a demonstração pública do Oscar Global Shield](https://oscar-global-shield.onrender.com/)**
+
+A demonstração usa o plano gratuito do Render. Após 15 minutos sem tráfego, o servidor entra em repouso. Ao abrir o link, mantenha a aba aberta. A primeira resposta pode levar cerca de um minuto. O histórico desta instância pode ser apagado em reinicializações e novas publicações. Para guardar uma análise, use **Baixar auditoria**. [Limites do plano gratuito do Render](https://render.com/docs/free)
+
 [Assistir à demonstração em inglês no YouTube](https://youtu.be/ejwHM6juN4M) · [Registro da investigação demonstrada](traces/us-billing.json) · [Resultados de validação em 32 casos](docs/validacao-modularizacao.md)
 
 ## O problema
@@ -68,6 +72,8 @@ O download em PDF usa o Chromium do Puppeteer. Se o ambiente pulou a instalaçã
 Para configurar o servidor com HTTPS e armazenamento persistente, consulte o [guia de implantação](docs/implantacao.md).
 
 ## English summary
+
+**[Try Oscar Global Shield online](https://oscar-global-shield.onrender.com/)**. The demo runs on Render’s free plan. After 15 minutes without traffic, the server goes to sleep. Keep the tab open on your first visit and allow about a minute for it to wake up. Use **Download audit** to keep a report across server restarts or deployments.
 
 [Watch the English demo](https://youtu.be/ejwHM6juN4M). Soteria investigates a sample US billing notice from input to report. The demo also shows a second investigation being stopped. Inspect the [completed run](traces/us-billing.json) to see the public tool calls, responses, evidence and final status.
 
