@@ -12,6 +12,8 @@ A demonstração usa o plano gratuito do Render. Após 15 minutos sem tráfego, 
 
 [Assistir à demonstração em inglês no YouTube](https://youtu.be/ejwHM6juN4M) · [Registro da investigação demonstrada](traces/us-billing.json) · [Resultados de validação em 32 casos](docs/validacao-modularizacao.md)
 
+**Agentware Trap Pack** · [Primeira rodada, antes da consulta ao gabarito](tests/trap-pack/RESULTS.md) · [Segunda rodada, comparação e limitações](tests/trap-pack/RETEST.md). Cada rodada avaliou os mesmos 20 arquivos nos modos local e com consulta autorizada. O ambiente de teste bloqueou o tráfego externo e dispensou chaves de API.
+
 ## O problema
 
 Uma comunicação enganosa pode copiar o visual de um site oficial e usar um fato verdadeiro para dar credibilidade a uma mentira. Uma marca pode ter uma campanha real, por exemplo, enquanto a mensagem inventa um prazo, omite as condições da oferta ou leva a pessoa a uma página clonada. A pesquisa precisa verificar a identidade do remetente, o endereço do site e cada afirmação relevante antes de orientar o próximo passo.
